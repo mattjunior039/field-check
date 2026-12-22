@@ -44,16 +44,13 @@ more desk photos and go outside.
 
 ## Try it on your own AI
 
-1. In Teachable Machine, choose **Export Model**, then TensorFlow.js. Either download and unzip it, or upload it and copy the link.
-2. Put your training photos in one folder per class, named like the class. Do the same with photos from the real world:
+1. In Teachable Machine, choose **Export Model**, then TensorFlow.js. Download it, or upload it and copy the link.
+2. Open the menu on each class and choose **Download Samples**. Those zips are your training photos.
+3. Open a new Teachable Machine project with the same class names, record at least 10 photos of each somewhere else, and download those samples too.
+   They are your real-world photos.
+4. Choose the zips on the page as they are and press **Test it**.
 
-```
-training/            real-world/
-  healthy/  20+        healthy/  10+
-  rust/     20+        rust/     10+
-```
-
-3. Choose them on the page and press **Test it**.
+Photos from anywhere else work too. Put them in one folder per class, named like the class, with at least 20 training and 10 real-world photos in each.
 
 It works best in Chrome with a graphics card. Our sample run of 360 photos took 10 to 30 seconds on an Apple M5 Pro. Without a graphics card
 it still runs, but a few hundred photos can take half an hour or more. The first run downloads about 50 MB. The limit is 3,000 photos.

@@ -17,7 +17,7 @@ const WHERE = 'In Teachable Machine, choose Export Model, then TensorFlow.js.'
 function open(from: Source): (name: string) => Promise<Blob> {
   if (Array.isArray(from)) return async name => {
     const file = from.find(f => f.name === name) ?? (name.endsWith('.bin') ? from.find(f => f.name.endsWith('.bin')) : undefined)
-    if (!file) throw new FolderError(`${name} is missing. Choose all three files: model.json, metadata.json and the one ending in .bin. ${WHERE}`)
+    if (!file) throw new FolderError(`${name} is missing. Choose the zip Teachable Machine gave you, or all three files inside it. ${WHERE}`)
     return file
   }
   const link = typeof from !== 'string' ? from.ours : /^https:\/\/teachablemachine\.withgoogle\.com\/models\/[\w-]+/.exec(from.trim())?.[0]

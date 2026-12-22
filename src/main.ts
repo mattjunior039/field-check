@@ -4,6 +4,7 @@ import { FolderError, prepare } from './files.ts'
 import { drawReport, h, type About } from './report.ts'
 import { spoken, startToy } from './toy.ts'
 import type { Source } from './tm.ts'
+import { fromZips, unzip } from './zip.ts'
 import type { Report } from './types.ts'
 import type { Job, Live } from './worker.ts'
 
@@ -41,12 +42,16 @@ $('live').onclick = async () => {
   } catch (e) { console.error(e); fail('Couldn’t get the sample photos. Check your internet connection, then try again.') }
 }
 
-$<HTMLFormElement>('form').onsubmit = e => {
+$<HTMLFormElement>('form').onsubmit = async e => {
   e.preventDefault()
   const files = (id: string) => [...$<HTMLInputElement>(id).files!], link = $<HTMLInputElement>('link').value.trim()
-  const yours: Source | undefined = files('ai').length ? files('ai') : link || undefined
-  if (!files('train').length) return fail('Choose your training photos first.')
-  try { run({ ...prepare(files('train'), files('real')), yours }, { title: yours ? 'Your AI, tested' : 'Your report' }) } catch (e) {
+  try {
+    const photos = async (id: string) => [...await fromZips(files(`${id}-zips`)), ...files(id)]
+    const ai = (await Promise.all(files('ai').map(f => /\.zip$/i.test(f.name) ? unzip(f) : [f]))).flat()
+    const yours: Source | undefined = ai.length ? ai : link || undefined, train = await photos('train')
+    if (!train.length) return fail('Choose your training photos first.')
+    run({ ...prepare(train, await photos('real')), yours }, { title: yours ? 'Your AI, tested' : 'Your report' })
+  } catch (e) {
     if (!(e instanceof FolderError)) throw e
     fail(e.message)
   }

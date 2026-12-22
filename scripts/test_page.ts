@@ -12,6 +12,7 @@ const folder = (name: string, files: string[]) => {
   for (const f of files) { mkdirSync(join(dir, name, f, '..'), { recursive: true }); writeFileSync(join(dir, name, f), 'not a photo') }
   return join(dir, name)
 }
+const ZIP = Buffer.from('UEsDBBQAAAAAAAAAIQCDFtyMAQAAAAEAAAAFAAAAMC5qcGd4UEsBAhQDFAAAAAAAAAAhAIMW3IwBAAAAAQAAAAUAAAAAAAAAAAAAAIABAAAAADAuanBnUEsFBgAAAAABAAEAMwAAACQAAAAAAA==', 'base64')   // one file, 0.jpg
 let failed = 0
 async function check(name: string, body: (page: Page) => Promise<void>, width = 1200) {
   const page = await browser.newPage({ viewport: { width, height: 800 } }), problems: string[] = []
@@ -83,6 +84,13 @@ await check('model cannot be downloaded: says so in plain words', async page => 
   await page.waitForFunction(() => document.querySelector('#error')!.textContent, null, { timeout: 15_000 })
   assert.match((await error(page))!, /internet connection/)
   assert.ok(await page.isHidden('#working'))
+})
+await check('zips: the same class twice, or a broken zip, is explained', async page => {
+  const zip = (name: string) => { folder('zips', [name]); return join(dir, 'zips', name) }
+  await page.setInputFiles('#train-zips', zip('pen-samples.zip')); await page.click('text=Test it')
+  await page.locator('#error', { hasText: "Couldn't open pen-samples.zip" }).waitFor({ timeout: 3000 })
+  await page.setInputFiles('#train-zips', ['pen-samples.zip', 'pen-samples (1).zip'].map(name => ({ name, mimeType: 'application/zip', buffer: ZIP }))); await page.click('text=Test it')
+  await page.locator('#error', { hasText: '“pen” is in two zips' }).waitFor({ timeout: 3000 })
 })
 await check('leaving during a run asks first', async page => {
   await page.route('https://huggingface.co/**', () => {})   // never answers, so the run stays at its first step
