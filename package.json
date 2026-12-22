@@ -9,7 +9,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "test": "vitest run",
-    "bench": "node scripts/run_page.ts bench"
+    "bench": "node scripts/run_page.ts bench",
+    "checks": "node scripts/checks.ts"
   },
   "license": "MIT",
   "type": "module",

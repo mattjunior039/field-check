@@ -5,13 +5,13 @@ import type { Embedder, Photo, Pixels, Report } from './types.ts'
 
 const MIN_TRAIN = 20, MIN_REAL = 10, FOLDS = 5, REPEATS = 5, STEPS = [2, 5, 10, 20], BATCH = 32
 // Background tests: most photos used, fewest photos in all and per group, and the cut-offs for raising a flag.
-const MAX_CLEAR = 480, MIN_CLEAR = 50, MIN_CLEAR_GROUP = 8, BACKGROUND_MARGIN = 0.05, MIN_DROP = 0.03
+const MAX_CLEAR = 480, MIN_CLEAR = 50, MIN_CLEAR_GROUP = 8, BACKGROUND_MARGIN = 0.05, MIN_DROP = 0.03, SWAPS = 5
 type Read = { photo: Photo; group: number; whole: Float32Array; found: Found | null }
 type Progress = (fraction: number, doing: string) => void
 
 /** Trains a test AI on the photos and measures it. `real` may be empty. */
 export async function audit(train: Photo[], real: Photo[], names: string[], ai: Embedder, onProgress: Progress,
-  onFolds: (f: { name: string; fold: number }[]) => void = () => {}): Promise<Report> {
+  onDetails: (d: { name: string; fold: number; square?: [number, number] }[]) => void = () => {}): Promise<Report> {
   const began = performance.now(), rand = rng(0), notes: string[] = []
   if (ai.device === 'wasm') notes.push("This browser can't use your graphics card, so this will be slower.")
 
@@ -57,7 +57,7 @@ export async function audit(train: Photo[], real: Photo[], names: string[], ai: 
   // 3. Own photos: every photo is judged by a classifier that never saw it.
   onProgress(0.4, 'Testing on your own photos')
   const part = folds(y(lab), FOLDS, rand), ownAnswers = Array<number>(lab.length), models: Model[] = []
-  onFolds(lab.map((p, i) => ({ name: p.photo.name, fold: part[i] })))
+  onDetails(lab.map((p, i) => ({ name: p.photo.name, fold: part[i], square: p.found?.square })))
   for (let f = 0; f < FOLDS; f++) {
     const others = lab.filter((_, i) => part[i] !== f), model = models[f] = fit(x(others), y(others), k)
     const held = lab.flatMap((_, i) => part[i] === f ? [i] : [])
@@ -116,27 +116,26 @@ async function testBackgrounds(lab: Read[], part: number[], models: Model[], k: 
   const alone = score(kind, guesses, kinds, rand)
   onProgress(0.4)
 
-  // The same leaf on a background from its own group, then from another group. The first shows what the pasting itself costs.
+  // The same subject on a background from its own group, then from another group. The first shows what the pasting itself
+  // costs. Several backgrounds each, because with only one the drop moved by 2 to 3 points from luck alone.
   const pick = (from: number[]) => from[Math.floor(rand() * from.length)]
-  const donors = used.map((_, i) => [
-    pick(used.flatMap((_, j) => kind[j] === kind[i] && j !== i ? [j] : [])),
-    pick(used.flatMap((_, j) => kind[j] !== kind[i] ? [j] : [])),
-  ])
-  const answers: number[][] = [[], []]
+  const mates = used.map((_, i) => used.flatMap((_, j) => kind[j] === kind[i] && j !== i ? [j] : []))
+  const strangers = used.map((_, i) => used.flatMap((_, j) => kind[j] !== kind[i] ? [j] : []))
+  const same = used.map(() => 0), other = used.map(() => 0)
   for (let i = 0; i < used.length; i += BATCH) {
     const batch = used.slice(i, i + BATCH), photos = await Promise.all(batch.map(p => lab[p].photo.pixels()))
-    for (const way of [0, 1]) {
-      const made = await ai.embed(batch.map((p, n) => swapBackground(photos[n], lab[p].found!.subject, squares[donors[i + n][way]])))
-      batch.forEach((p, n) => answers[way].push(predict(models[part[p]], [made[n].whole])[0]))
+    for (let turn = 0; turn < SWAPS; turn++) for (const [right, donors] of [[same, mates], [other, strangers]]) {
+      const made = await ai.embed(batch.map((p, n) => swapBackground(photos[n], lab[p].found!.subject, squares[pick(donors[i + n] as number[])])))
+      batch.forEach((p, n) => { (right as number[])[i + n] += +(predict(models[part[p]], [made[n].whole])[0] === lab[p].group) / SWAPS })
     }
-    onProgress(0.4 + 0.6 * answers[0].length / used.length)
+    onProgress(0.4 + 0.6 * (i + batch.length) / used.length)
   }
-  const truth = used.map(i => lab[i].group), drop = pairedDrop(truth, answers[0], answers[1], k, rand)
+  const truth = used.map(i => lab[i].group), drop = pairedDrop(truth, same, other, k, rand)
   return {
     background: { state: alone.lo > alone.guess + BACKGROUND_MARGIN ? 'flag' : 'no-flag', score: alone, used: used.length, skipped },
     swap: {
       state: drop.value >= MIN_DROP && drop.lo > 0 ? 'flag' : 'no-flag',
-      same: score(truth, answers[0], k, rand), other: score(truth, answers[1], k, rand), drop,
+      same: scoreOf(truth, same, k, rand), other: scoreOf(truth, other, k, rand), drop,
     },
   }
 }

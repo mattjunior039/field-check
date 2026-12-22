@@ -105,3 +105,11 @@ test('backgrounds that say nothing score near guessing, so no photo is judged by
   const s = (await look(scenes(40, any))).background.score!
   expect(s.lo).toBeLessThan(1 / 3); expect(s.hi).toBeLessThan(0.55)
 })
+
+test('each photo is tried on several backgrounds, so one lucky draw cannot decide', async () => {
+  const ai = fake('webgpu', MIDDLE), seen: number[] = []
+  const spy = { ...ai, embed: (p: any[]) => { seen.push(...p.map(q => q[MIDDLE])); return ai.embed(p) } }
+  await audit(scenes(30, g => g), [], ['g0', 'g1', 'g2'], spy, () => {})
+  const pasted = seen.filter(v => v < 100).length - 90   // photos still showing a dark subject, minus the first reading
+  expect(pasted / 90 / 2).toBeGreaterThanOrEqual(4)
+})

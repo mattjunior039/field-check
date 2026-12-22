@@ -28,9 +28,9 @@ try {
     if (existsSync(`${folder}/real`)) await page.setInputFiles('#real', `${folder}/real`)
     await page.click('text=Check my photos')
     await wait(() => (window as any).fieldCheck.report || (window as any).fieldCheck.failed)
-    const { report, folds, failed } = await page.evaluate(() => (window as any).fieldCheck)
+    const { report, details, failed } = await page.evaluate(() => (window as any).fieldCheck)
     if (failed) throw new Error(`the page said: ${failed}`)
-    writeFileSync(out, JSON.stringify({ report, folds }))
+    writeFileSync(out, JSON.stringify({ report, details }))
     const pc = (s: any) => s ? `${(s.value * 100).toFixed(1)}% (${(s.lo * 100).toFixed(1)}-${(s.hi * 100).toFixed(1)})` : 'none'
     console.log(`${folder}: ${report.groups.length} groups, ${report.trainCount}+${report.realCount} photos, ${report.seconds.toFixed(0)} s on ${report.device}`)
     console.log(`  own ${pc(report.own)}  real ${pc(report.real)}  guess ${(report.own.guess * 100).toFixed(1)}%`)

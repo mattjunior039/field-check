@@ -19,7 +19,7 @@ $<HTMLFormElement>('form').onsubmit = e => {
   worker.onerror = () => fail('Something went wrong while starting. Please reload the page and try again.')
   worker.onmessage = ({ data }) => {
     if (data.doing) { $<HTMLProgressElement>('bar').value = data.fraction; $('doing').textContent = data.doing }
-    if (data.folds) debug.folds = data.folds
+    if (data.details) debug.details = data.details
     if (data.error) fail(data.error)
     if (data.report) {
       $('working').hidden = true

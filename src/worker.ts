@@ -12,7 +12,7 @@ onmessage = async ({ data }: MessageEvent<Prepared & { device?: 'webgpu' | 'wasm
     say(0, 'Getting the vision model (once only)')
     const ai = await loadEmbedder(f => say(f * 0.1, 'Getting the vision model (once only)'), { device: data.device })
     const report = await audit(photos(data.groups, 'train'), photos(data.groups, 'real'), data.groups.map(g => g.name), ai,
-      (f, doing) => say(0.1 + 0.9 * f, doing), folds => postMessage({ folds }))
+      (f, doing) => say(0.1 + 0.9 * f, doing), details => postMessage({ details }))
     report.notes.unshift(...data.notes)
     postMessage({ report })
   } catch (e) {

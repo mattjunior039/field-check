@@ -161,7 +161,7 @@ export function score(truth: number[], pred: number[], k: number, rand: Rand): S
   return scoreOf(truth, truth.map((t, i) => +(t === pred[i])), k, rand)
 }
 
-/** How far the score falls from answers `a` to answers `b` on the same photos. */
+/** How far the score falls from `a` to `b`, each saying how often every photo was sorted correctly. */
 export function pairedDrop(truth: number[], a: number[], b: number[], k: number, rand: Rand) {
-  return average(truth, truth.map((t, i) => +(t === a[i]) - +(t === b[i])), k, rand)
+  return average(truth, truth.map((_, i) => a[i] - b[i]), k, rand)
 }

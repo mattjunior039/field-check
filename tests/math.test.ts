@@ -38,10 +38,10 @@ test('score range is close to the textbook one', () => {
   expect(s.value).toBeCloseTo(0.8); expect(s.lo).toBeCloseTo(0.76, 1); expect(s.hi).toBeCloseTo(0.84, 1)
   expect(s.lo).toBeLessThan(0.8); expect(s.hi).toBeGreaterThan(0.8)
 })
-test('pairedDrop is zero when answers match', () =>
-  expect(pairedDrop([0, 1, 0, 1], [0, 1, 1, 1], [0, 1, 1, 1], 2, rng(0))).toEqual({ value: 0, lo: 0, hi: 0 }))
-test('pairedDrop is positive when the second set of answers is worse', () => {
+test('pairedDrop is zero when both are right equally often', () =>
+  expect(pairedDrop([0, 1, 0, 1], [1, 1, 0, 0.5], [1, 1, 0, 0.5], 2, rng(0))).toEqual({ value: 0, lo: 0, hi: 0 }))
+test('pairedDrop is positive when the second is right less often', () => {
   const truth = Array(100).fill(0).map((_, i) => i % 2)
-  const d = pairedDrop(truth, truth, truth.map((t, i) => i < 20 ? 1 - t : t), 2, rng(0))
+  const d = pairedDrop(truth, truth.map(() => 1), truth.map((_, i) => i < 20 ? 0 : 1), 2, rng(0))
   expect(d.value).toBeCloseTo(0.2); expect(d.lo).toBeGreaterThan(0.1); expect(d.hi).toBeLessThan(0.3)
 })

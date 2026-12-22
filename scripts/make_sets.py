@@ -1,5 +1,5 @@
 """Build the photo sets the checks run on: sets/{crops,cheat,clean,shuffled}/{train,real}/<group>/*.jpg
-usage: make_sets.py <PlantVillage folder> <PlantDoc folder> <out>
+usage: make_sets.py <PlantVillage folder> <PlantDoc folder> <out> [seed]
 PlantVillage folder holds data.zip, leaf-map.json, color_train.txt, color_test.txt; PlantDoc holds *.parquet.
 """
 import io, json, shutil, sys, zipfile
@@ -55,8 +55,8 @@ def free_square(photo, leaf, rand):
     a, b = spots[rand.integers(len(spots))]
     return photo[a:a + s, b:b + s]
 
-def main(pv, pd_, out):
-    pv, pd_, out = Path(pv), Path(pd_), Path(out); rand = np.random.default_rng(0)
+def main(pv, pd_, out, seed=0):
+    pv, pd_, out = Path(pv), Path(pd_), Path(out); rand = np.random.default_rng(int(seed))
     for name in ('crops', 'cheat', 'clean', 'shuffled', 'outlines'): shutil.rmtree(out / name, ignore_errors=True)
     z = zipfile.ZipFile(pv / 'data.zip'); names = set(z.namelist())
     paths = [p.strip() for s in ('train', 'test') for p in open(pv / f'color_{s}.txt') if p.strip()]
