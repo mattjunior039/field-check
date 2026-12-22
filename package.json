@@ -9,10 +9,10 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "test": "vitest run",
-    "bench": "node scripts/run_page.ts bench",
-    "checks": "npm run build && node scripts/checks.ts && node scripts/save_examples.ts"
+    "bench": "node scripts/run_page.ts bench sets/bench out/bench.json",
+    "checks": "npm run build && node scripts/checks.ts && node scripts/save_examples.ts",
+    "test:page": "npm run build && node scripts/test_page.ts"
   },
-  "license": "MIT",
   "type": "module",
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
