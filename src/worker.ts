@@ -4,7 +4,7 @@ import type { Prepared } from './files.ts'
 import type { Photo } from './types.ts'
 
 const photos = (groups: Prepared['groups'], kind: 'train' | 'real'): Photo[] => groups.flatMap((g, group) =>
-  g[kind].map(f => ({ name: `${g.name}/${f.name}`, group, pixels: () => toPixels(f), picture: () => toPicture(f) })))
+  g[kind].map(f => ({ name: `${g.name}/${f.name}`, group, pixels: () => toPixels(f), picture: p => toPicture(p ?? f) })))
 
 onmessage = async ({ data }: MessageEvent<Prepared & { device?: 'webgpu' | 'wasm' }>) => {
   const say = (fraction: number, doing: string) => postMessage({ fraction, doing })

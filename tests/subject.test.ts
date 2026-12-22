@@ -52,3 +52,7 @@ test('swap keeps every subject pixel, replaces every other, and mirrors at the s
     expect(at(out, row, col)[2]).toBe(block(row / 14 | 0, col / 14 | 0) ? 200 : 7)
   expect(at(out, 0, 41)).toEqual(at(out, 0, 42)); expect(at(out, 0, 0)).toEqual(at(out, 0, 84)); expect(photo[0]).toBe(200)
 })
+test('returns null when the odd part of the photo is off to one side, as when a leaf fills the frame', () =>
+  expect(findSubject(tiles((r, c) => r < 6 && c < 4), rng(0))).toBeNull())
+test('still finds a subject that fills just over half of the middle', () =>
+  expect(findSubject(tiles((r, c) => r >= 4 && r < 12 && c >= 4 && c < 9), rng(0))).not.toBeNull())

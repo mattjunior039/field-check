@@ -57,13 +57,20 @@ flagged depends on which photos were drawn. Read it as a small effect.
 
 Set on Dec 21 from tests in Python, before the page existed, and not changed since:
 
-- Subject finding: the two halves of a photo must be at least 0.6 apart.
+- Subject finding: subject and background must be at least 0.6 apart.
 - Background test: flag when the bottom of the score's range is above guessing + 5 points.
 - Swap test: flag when the drop is 3 points or more and its range is above zero.
 
-One thing did change. The swap test first tried each photo on one random background of each kind. Check 1 then failed: a
+## What changed after seeing results
+
+**Leaves that fill the frame.** Looking at a finished report showed a corn leaf mistaken for background. Measured against
+PlantVillage's outlines, 57 to 67 photos in each set of about 870 gave a "background" square that was mostly leaf. The subject must
+now fill at least half of the photo's middle, which lifted check 4 from about 92% to about 97%. Every other cut-off stayed the same.
+
+**One background was too few.** The swap test first tried each photo on one random background of each kind. Check 1 then failed: a
 2.3-point drop, not flagged. Repeating the random draw on the same photos in Python gave drops from 3.3 to 5.8 points, so one draw
-was too noisy. Each photo is now tried on five backgrounds of each kind. Sets 2 and 3 were built after that change.
+was too noisy. Each photo is now tried on five backgrounds of each kind. Sets 2 and 3 were built after
+that change.
 `)
 console.log(readFileSync('CHECKS.md', 'utf8'))
 if (rows.some(([, ok], i) => !ok && i !== 3)) process.exit(1)

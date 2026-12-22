@@ -13,7 +13,7 @@ const fine: Omit<Report, 'advice'> = {
 test('without real-world photos, asks for some first', () =>
   expect(advice({ ...fine, real: null, curve: [] })[0]).toBe("Add at least 10 real-world photos per group. Without them, this report can't say how an AI trained on your photos would do outside."))
 test('a big fall in the real world is the first thing said', () =>
-  expect(advice({ ...fine, own: s(0.954), real: s(0.407) })[0]).toBe("Don't rely on the 95% score. On your real-world photos, the test AI got 41%."))
+  expect(advice({ ...fine, own: s(0.954), real: s(0.407) })[0]).toBe("Don't rely on the 95% score. On the real-world photos, the test AI got 41%."))
 test('a fall that could be luck is not reported as one', () =>
   expect(advice({ ...fine, own: s(0.9, 0.1), real: s(0.7, 0.15) }).join()).not.toContain("Don't rely"))
 test('a telling background leads to retaking photos, even if this test AI ignored it', () =>

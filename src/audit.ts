@@ -68,7 +68,7 @@ export async function audit(train: Photo[], real: Photo[], names: string[], ai: 
   const own = score(y(lab), ownAnswers, k, rand)
 
   // 4. Backgrounds.
-  const backgrounds = await testBackgrounds(lab, part, models, k, ai, rand, f => onProgress(0.5 + 0.25 * f, 'Testing backgrounds'))
+  const backgrounds = await testBackgrounds(lab, part, models, groups, ai, rand, f => onProgress(0.5 + 0.25 * f, 'Testing backgrounds'))
 
   // 5. Real-world photos, then again after adding a few of them to the training photos.
   let realScore = null, realAnswers: number[] = [], curve: Report['curve'] = []
@@ -90,9 +90,9 @@ export async function audit(train: Photo[], real: Photo[], names: string[], ai: 
 }
 
 /** Can the background alone give the answer, and does the test AI change its mind when we swap it? */
-async function testBackgrounds(lab: Read[], part: number[], models: Model[], k: number, ai: Embedder, rand: Rand,
+async function testBackgrounds(lab: Read[], part: number[], models: Model[], groups: string[], ai: Embedder, rand: Rand,
   onProgress: (f: number) => void): Promise<Pick<Report, 'background' | 'swap'>> {
-  const clear = lab.flatMap((p, i) => p.found ? [i] : []), skipped = lab.length - clear.length
+  const k = groups.length, clear = lab.flatMap((p, i) => p.found ? [i] : []), skipped = lab.length - clear.length
   const byGroup = Array.from({ length: k }, (_, g) => shuffle(clear.filter(i => lab[i].group === g), rand)).filter(g => g.length >= MIN_CLEAR_GROUP)
   let cap = Math.max(0, ...byGroup.map(g => g.length))
   while (byGroup.reduce((s, g) => s + Math.min(g.length, cap), 0) > MAX_CLEAR) cap--
@@ -124,20 +124,34 @@ async function testBackgrounds(lab: Read[], part: number[], models: Model[], k: 
   const mates = used.map((_, i) => used.flatMap((_, j) => kind[j] === kind[i] && j !== i ? [j] : []))
   const strangers = used.map((_, i) => used.flatMap((_, j) => kind[j] !== kind[i] ? [j] : []))
   const same = used.map(() => 0), other = used.map(() => 0)
+  let show: { i: number; made: Pixels[]; donor: number; fooled: boolean } | null = null
   for (let i = 0; i < used.length; i += BATCH) {
     const batch = used.slice(i, i + BATCH), photos = await Promise.all(batch.map(p => lab[p].photo.pixels()))
-    for (let turn = 0; turn < SWAPS; turn++) for (const [right, donors] of [[same, mates], [other, strangers]]) {
-      const made = await ai.embed(batch.map((p, n) => swapBackground(photos[n], lab[p].found!.subject, squares[pick(donors[i + n] as number[])])))
-      batch.forEach((p, n) => { (right as number[])[i + n] += +(predict(models[part[p]], [made[n].whole])[0] === lab[p].group) / SWAPS })
+    for (let turn = 0; turn < SWAPS; turn++) {
+      const tried: { made: Pixels[]; donors: number[]; right: boolean[] }[] = []
+      for (const [right, from] of [[same, mates], [other, strangers]] as [number[], number[][]][]) {
+        const donors = batch.map((_, n) => pick(from[i + n]))
+        const made = batch.map((p, n) => swapBackground(photos[n], lab[p].found!.subject, squares[donors[n]]))
+        const seen = await ai.embed(made), ok = batch.map((p, n) => predict(models[part[p]], [seen[n].whole])[0] === lab[p].group)
+        ok.forEach((v, n) => { right[i + n] += +v / SWAPS })
+        tried.push({ made, donors, right: ok })
+      }
+      if (!show?.fooled) {
+        const n = batch.findIndex((_, n) => tried[0].right[n] && !tried[1].right[n]), fooled = n >= 0
+        if (fooled || !show) show = { i: i + Math.max(n, 0), made: tried.map(t => t.made[Math.max(n, 0)]), donor: tried[1].donors[Math.max(n, 0)], fooled }
+      }
     }
     onProgress(0.4 + 0.6 * (i + batch.length) / used.length)
   }
   const truth = used.map(i => lab[i].group), drop = pairedDrop(truth, same, other, k, rand)
+  const { photo, group } = lab[used[show!.i]]
+  const pictures = await Promise.all([undefined, ...show!.made].map(p => photo.picture(p)))
   return {
     background: { state: alone.lo > alone.guess + BACKGROUND_MARGIN ? 'flag' : 'no-flag', score: alone, used: used.length, skipped },
     swap: {
       state: drop.value >= MIN_DROP && drop.lo > 0 ? 'flag' : 'no-flag',
       same: scoreOf(truth, same, k, rand), other: scoreOf(truth, other, k, rand), drop,
+      example: { group: groups[group], from: groups[lab[used[show!.donor]].group], pictures, fooled: show!.fooled },
     },
   }
 }

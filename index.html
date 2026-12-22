@@ -4,19 +4,40 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Field Check</title>
-  <link rel="icon" href="data:,">
+  <meta name="description" content="See how an AI trained on your photos would do in the real world, before people rely on it.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'><path fill='%236b4fc0' d='M0 0h4v4H0z'/><path fill='%2323803a' d='M2 0h2v2H2zM0 2h2v2H0z'/></svg>">
 </head>
 <body>
   <main>
-    <h1>Field Check</h1>
-    <form id="form">
-      <label>Training photos <input id="train" type="file" webkitdirectory multiple required></label>
-      <label>Real-world photos <input id="real" type="file" webkitdirectory multiple></label>
-      <button>Check my photos</button>
-    </form>
-    <div id="working" hidden><progress id="bar" max="1" value="0"></progress> <span id="doing" role="status"></span></div>
-    <p id="error" role="alert"></p>
-    <pre id="report"></pre>
+    <p class="name"><a href="./">Field Check</a></p>
+    <section id="intro">
+      <h1>A photo AI can ace your photos and fail everyone else’s</h1>
+      <p class="lead">Give Field Check the photos you’d train on and a few from the real world. It trains a quick test AI and shows you what to fix before people rely on yours.</p>
+      <div id="hero"></div>
+      <p class="actions"><button type="button" id="crops">Try the crop example</button><button type="button" id="cheat" class="second">See a cheating AI</button></p>
+    </section>
+    <article id="report" hidden></article>
+    <section id="setup">
+      <h2>Check your own photos</h2>
+      <form id="form">
+        <div class="pick">
+          <label for="train">Training photos</label>
+          <p id="train-help">A folder with one subfolder per group, and at least 20 photos in each.</p>
+          <input id="train" type="file" webkitdirectory multiple aria-describedby="train-help">
+        </div>
+        <div class="pick">
+          <label for="real">Real-world photos</label>
+          <p id="real-help">The same subfolder names, at least 10 photos in each. You can leave this out, but you won’t get a real-world score.</p>
+          <input id="real" type="file" webkitdirectory multiple aria-describedby="real-help">
+        </div>
+        <div class="go">
+          <button>Check my photos</button>
+          <p>Your photos stay on this computer. The first run downloads a vision model of about 45 MB.</p>
+        </div>
+      </form>
+      <p id="error" role="alert"></p>
+      <div id="working" hidden><label for="bar" id="doing" role="status"></label><progress id="bar" max="1" value="0"></progress></div>
+    </section>
   </main>
   <script type="module" src="/src/main.ts"></script>
 </body>

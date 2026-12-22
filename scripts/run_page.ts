@@ -1,12 +1,13 @@
-// Drives the real page in the installed Chrome.
+// Drives the real page in the installed Chrome. Run `npm run build` first.
 //   node scripts/run_page.ts bench <folder> <out.json> [query]
 //   node scripts/run_page.ts report <set folder holding train/ and real/> <out.json> [query]
 import { chromium } from '@playwright/test'
-import { createServer } from 'vite'
+import { createServer, preview } from 'vite'
 import { existsSync, writeFileSync } from 'node:fs'
 
 const [mode, folder, out, query = ''] = process.argv.slice(2)
-const server = await (await createServer({ logLevel: 'warn', server: { port: 0 } })).listen()
+// Reports run on the built page (npm run build), which is what people get. The speed test is only in the dev server.
+const server = mode === 'bench' ? await (await createServer({ logLevel: 'warn', server: { port: 0 } })).listen() : await preview({ logLevel: 'warn', preview: { port: 0 } })
 const browser = await chromium.launch({ channel: 'chrome', headless: false })
 try {
   const context = await browser.newContext(), page = await context.newPage(), leaks: string[] = [], hosts = new Set<string>()

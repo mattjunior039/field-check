@@ -4,6 +4,8 @@ import type { Pixels } from './types.ts'
 const GRID = 16, DIM = 384, TILE = 14, SIZE = GRID * TILE, BLOCK = 3, SQUARE = BLOCK * TILE
 /** Closest the two halves of a photo may look before we say it has no clear background. Set on PlantVillage, Dec 21. */
 const MIN_DISTANCE = 0.6
+/** Least of the photo's middle (8x8 tiles) the subject must fill. Without this, a leaf that fills the frame is taken for background. */
+const MIN_MIDDLE = 0.5
 
 export type Found = { subject: boolean[]; square: [row: number, col: number] }
 
@@ -47,6 +49,9 @@ export function findSubject(tiles: Float32Array, rand: Rand): Found | null {
   const border = best.side.filter((_, t) => t < GRID || t >= n - GRID || t % GRID === 0 || t % GRID === GRID - 1)
   const background = border.filter(s => s).length > border.length / 2 ? 1 : 0
   const subject = best.side.map(s => s !== background)
+
+  const middle = subject.filter((_, t) => (t >> 4) >= 4 && (t >> 4) < 12 && (t & 15) >= 4 && (t & 15) < 12)
+  if (middle.filter(s => s).length < MIN_MIDDLE * middle.length) return null
 
   const free: [number, number][] = []
   for (let r = 0; r <= GRID - BLOCK; r++) for (let c = 0; c <= GRID - BLOCK; c++) {

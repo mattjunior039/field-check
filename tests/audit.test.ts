@@ -113,3 +113,11 @@ test('each photo is tried on several backgrounds, so one lucky draw cannot decid
   const pasted = seen.filter(v => v < 100).length - 90   // photos still showing a dark subject, minus the first reading
   expect(pasted / 90 / 2).toBeGreaterThanOrEqual(4)
 })
+
+test('shows one photo that the swap fooled', async () => {
+  const { example } = (await look(scenes(30, g => g))).swap
+  expect(example).toMatchObject({ fooled: true }); expect(example!.from).not.toBe(example!.group)
+  expect(example!.pictures[0]).toMatch(/^pic:s/); expect(example!.pictures[1]).not.toBe(example!.pictures[2])
+})
+test('shows an ordinary photo when the swap fooled none', async () =>
+  expect((await look(scenes(30, g => g), MIDDLE)).swap.example).toMatchObject({ fooled: false }))

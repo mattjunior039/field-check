@@ -17,7 +17,7 @@ export const fake = (device: 'webgpu' | 'wasm' = 'webgpu', from = 0): Embedder =
 export const photo = (name: string, group: number, code: ArrayLike<number>): Photo => ({
   name, group,
   async pixels() { const p: Pixels = new Uint8ClampedArray(SIZE); p.set(code); return p },
-  async picture() { return `pic:${name}` },
+  async picture(p) { return p ? `made:${name}` : `pic:${name}` },
 })
 export const broken = (name: string, group: number): Photo =>
   ({ name, group, pixels: () => Promise.reject(new Error('bad file')), picture: () => Promise.reject(new Error('bad file')) })
@@ -36,5 +36,5 @@ export const scene = (name: string, group: number, background: Colour, subject: 
     }
     return p
   },
-  async picture() { return `pic:${name}` },
+  async picture(p) { return p ? `made:${p[0]}` : `pic:${name}` },
 })
