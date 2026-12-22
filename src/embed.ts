@@ -6,11 +6,13 @@ const REVISION = 'c2bb04a51fab207c420665f1946016107bffc701'
 const SIZE = 224, DIM = 384, BATCH = 32
 const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225]
 
-export async function toPixels(file: Blob): Promise<Pixels> {
+/** Squashes the photo to 224x224, or with `crop` cuts its middle square first, as Teachable Machine does. */
+export async function toPixels(file: Blob, crop = false): Promise<Pixels> {
   const photo = await createImageBitmap(file)
   const ctx = new OffscreenCanvas(SIZE, SIZE).getContext('2d', { willReadFrequently: true })!
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(photo, 0, 0, SIZE, SIZE)
+  const side = Math.min(photo.width, photo.height), [w, h] = crop ? [side, side] : [photo.width, photo.height]
+  ctx.drawImage(photo, (photo.width - w) / 2, (photo.height - h) / 2, w, h, 0, 0, SIZE, SIZE)
   photo.close()
   return ctx.getImageData(0, 0, SIZE, SIZE).data
 }

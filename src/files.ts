@@ -27,6 +27,9 @@ export function readFolder(files: File[]): { groups: Groups; notes: string[] } {
   return { groups, notes }
 }
 
+/** For each folder, the position of the AI's class with the same name, or -1. */
+export const matchClasses = (folders: string[], classes: string[]) => folders.map(f => classes.findIndex(c => key(c) === key(f)))
+
 /** Pairs up group names, ignoring capitals, spaces, dashes and underscores. */
 export function sharedGroups(train: string[], real: string[]) {
   const shared: [string, string][] = [], onlyTrain: string[] = [], used = new Set<string>()

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { limitPerGroup, prepare, readFolder, sharedGroups } from '../src/files.ts'
+import { limitPerGroup, matchClasses, prepare, readFolder, sharedGroups } from '../src/files.ts'
 
 const file = (path: string) => Object.assign(new File(['x'], path.split('/').pop()!), { webkitRelativePath: path }) as File
 const many = (n: number, dir: string) => Array.from({ length: n }, (_, i) => file(`${dir}/${i}.jpg`))
@@ -50,4 +50,7 @@ test('photos saved as .jfif count as photos', () =>
 test('too many groups to give each enough photos is explained before anything runs', () => {
   const many = (kind: string, n: number) => Array.from({ length: 102 * n }, (_, i) => file(`${kind}/g${i % 102}/${i}.jpg`))
   expect(() => prepare(many('t', 40), many('r', 20))).toThrow(/too many groups/)
+})
+test("an AI's class names are matched to folder names loosely", () => {
+  expect(matchClasses(['Early_Blight', 'healthy', 'Rust'], ['HEALTHY', 'early blight', 'other'])).toEqual([1, 0, -1])
 })

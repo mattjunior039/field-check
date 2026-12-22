@@ -1,11 +1,12 @@
 // Drives the real page in the installed Chrome. Run `npm run build` first.
 //   node scripts/run_page.ts bench <folder> <out.json> [query]
-//   node scripts/run_page.ts report <set folder holding train/ and real/> <out.json> [query]
+//   node scripts/run_page.ts sample - <out.json>   (presses the page's own button)
+//   node scripts/run_page.ts report <set folder holding train/ and real/> <out.json> [query] [folder with a Teachable Machine AI]
 import { chromium } from '@playwright/test'
 import { createServer, preview } from 'vite'
 import { existsSync, writeFileSync } from 'node:fs'
 
-const [mode, folder, out, query = ''] = process.argv.slice(2)
+const [mode, folder, out, query = '', ai] = process.argv.slice(2)
 // Reports run on the built page (npm run build), which is what people get. The speed test is only in the dev server.
 const server = mode === 'bench' ? await (await createServer({ logLevel: 'warn', server: { port: 0 } })).listen() : await preview({ logLevel: 'warn', preview: { port: 0 } })
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -25,9 +26,13 @@ try {
     console.log(await page.textContent('#out'))
     writeFileSync(out, JSON.stringify(await page.evaluate(() => (window as any).result)))
   } else {
+    if (mode === 'sample') await page.click('#live')
+    else {
     await page.setInputFiles('#train', `${folder}/train`)
     if (existsSync(`${folder}/real`)) await page.setInputFiles('#real', `${folder}/real`)
-    await page.click('text=Check my photos')
+    if (ai) await page.setInputFiles('#ai', ['model.json', 'metadata.json', 'weights.bin'].map(f => `${ai}/${f}`))
+    await page.click('text=Test it')
+    }
     await wait(() => (window as any).fieldCheck.report || (window as any).fieldCheck.failed)
     const { report, details, failed } = await page.evaluate(() => (window as any).fieldCheck)
     if (failed) throw new Error(`the page said: ${failed}`)

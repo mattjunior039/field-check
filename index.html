@@ -4,39 +4,66 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Field Check</title>
-  <meta name="description" content="See how an AI trained on your photos would do in the real world, before people rely on it.">
+  <meta name="description" content="Test a photo AI on the real world before people rely on it.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'><path fill='%236b4fc0' d='M0 0h4v4H0z'/><path fill='%2323803a' d='M2 0h2v2H2zM0 2h2v2H0z'/></svg>">
 </head>
 <body>
   <main>
     <p class="name"><a href="./">Field Check</a></p>
-    <section id="intro">
-      <h1>A photo AI can ace your photos and fail everyone else’s</h1>
-      <p class="lead">Give Field Check the photos you’d train on and a few from the real world. It trains a quick test AI and shows you what to fix before people rely on yours.</p>
-      <div id="hero"></div>
-    </section>
-    <p class="actions"><button type="button" id="crops">Try the crop example</button><button type="button" id="cheat" class="second">See a cheating AI</button></p>
+    <div id="intro">
+      <div class="pitch">
+        <h1>A photo AI can ace your photos and fail everyone else’s</h1>
+        <p class="lead">Move this leaf to a new background and watch a real AI change its mind. Then test your own.</p>
+        <p class="actions"><button type="button" id="live">Watch us test this AI</button><a class="button second" href="#setup">Test your own AI</a></p>
+        <p id="facts">This AI runs on your computer. We trained it with the library behind Google’s Teachable Machine, on 915 ordinary lab photos, and rigged nothing. On 147 leaves it had never seen, it got <strong>89%</strong> right as photographed, 67% cut out onto plain paper and <strong>37%</strong> on soil. The eight leaves here were drawn at random from the ones it got right.</p>
+      </div>
+      <section id="toy" aria-label="Change the background">
+        <canvas id="stage" width="224" height="224" role="img" aria-label="A leaf"></canvas>
+        <div class="answer">
+          <p id="says" role="status">Loading the AI…</p>
+          <p id="mark"></p>
+        </div>
+        <fieldset id="backgrounds"><legend>Put it on</legend></fieldset>
+        <fieldset id="leaves"><legend>Try another leaf</legend></fieldset>
+      </section>
+    </div>
+    <div id="working" hidden>
+      <h2 id="doing" role="status"></h2>
+      <progress id="bar" max="1" value="0" aria-labelledby="doing"></progress>
+      <p id="slow" role="status"></p>
+      <div id="wall" hidden>
+        <figure class="field"><figcaption><strong id="real-count">0 of 0 right</strong> Real-world photos</figcaption><div id="real-wall"></div></figure>
+        <figure class="lab"><figcaption><strong id="train-count">0 of 0 right</strong> Its training photos</figcaption><div id="train-wall"></div></figure>
+      </div>
+    </div>
+    <p id="error" role="alert"></p>
     <article id="report" hidden></article>
     <section id="setup">
-      <h2>Check your own photos</h2>
+      <h2>Test your own AI</h2>
+      <p>For photo AIs made with <a href="https://teachablemachine.withgoogle.com/train/image">Teachable Machine</a>. Everything runs on this computer, and your photos never leave it.</p>
       <form id="form">
+        <fieldset class="pick">
+          <legend>1. Your AI</legend>
+          <p id="ai-help">Export it as TensorFlow.js, unzip it and choose all three files, or paste its link. No AI yet? Leave this empty and we’ll train a quick test one on your photos.</p>
+          <label for="ai">Model files</label><input id="ai" type="file" multiple accept=".json,.bin" aria-describedby="ai-help">
+          <label for="link">or its link</label><input id="link" type="url" placeholder="https://teachablemachine.withgoogle.com/models/…" aria-describedby="ai-help">
+        </fieldset>
         <div class="pick">
-          <label for="train">Training photos</label>
-          <p id="train-help">A folder with one subfolder per group, and at least 20 photos in each. The background tests need at least 50 photos in all. If you have several photos of the same thing, keep one.</p>
+          <label for="train">2. Training photos</label>
+          <p id="train-help">A folder with one subfolder per class, named like the class, with at least 20 photos in each. The background tests need at least 50 in all. If you have several photos of the same thing, keep one.</p>
           <input id="train" type="file" webkitdirectory multiple aria-describedby="train-help">
         </div>
         <div class="pick">
-          <label for="real">Real-world photos</label>
-          <p id="real-help">The same subfolder names, at least 10 photos in each. You can leave this out, but you won’t get a real-world score.</p>
+          <label for="real">3. Real-world photos</label>
+          <p id="real-help">The same subfolder names, at least 10 photos in each, taken where people will really use it. You can leave this out, but you won’t get a real-world score.</p>
           <input id="real" type="file" webkitdirectory multiple aria-describedby="real-help">
         </div>
         <div class="go">
-          <button>Check my photos</button>
-          <p>Your photos stay on this computer. The first run downloads about 50 MB: the vision model and the software that runs it.</p>
+          <button>Test it</button>
+          <p>The first run downloads about 50 MB: a vision model and the software that runs it.</p>
         </div>
       </form>
-      <p id="error" role="alert"></p>
-      <div id="working" hidden><label for="bar" id="doing" role="status"></label><progress id="bar" max="1" value="0"></progress><p id="slow" role="status"></p></div>
+      <p class="more">Short of time? <button type="button" class="link" id="saved">See a finished report</button> or <button type="button" class="link" id="cheat">an AI we made cheat on purpose</button>.</p>
     </section>
   </main>
   <script type="module" src="/src/main.ts"></script>

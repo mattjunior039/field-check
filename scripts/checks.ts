@@ -1,5 +1,6 @@
 // Runs the five checks on the real page and writes CHECKS.md. Needs DINOv2's weights, and six sets built with
 // scripts/make_sets.py: sets/ (seed 0), and sets/s1 to sets/s5 (seeds 1 to 5).
+// Also needs nine AIs from scripts/train_ai.ts, one per kind of set for the first three: sets/ai/1_crops, 1_cheat and so on.
 import { execFile } from 'node:child_process'
 import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -23,6 +24,15 @@ SETS.forEach((s, n) => KINDS.forEach(kind => readdirSync(`sets/${s}${kind}/train
 })))
 const all: Record<string, Report> = {}, waiting = [...SETS, ...SMALL].flatMap(s => KINDS.map(n => s + n)).concat('shuffled')
 await Promise.all([1, 2, 3].map(async () => { for (let s; s = waiting.shift();) all[s] = await read(s) }))
+// The same tests on AIs like the ones students make: one Teachable Machine AI per set, tested on its own photos.
+type Trained = { trained: number; held: [number, number]; real: [number, number] }
+const ais = KINDS.flatMap(kind => [1, 2, 3].map(n => ({ kind, n, set: SETS[n - 1] + kind, ai: `sets/ai/${n}_${kind}`, report: null as any as Report }))), left = [...ais]
+await Promise.all([1, 2, 3].map(async () => { for (let a; a = left.shift();) {
+  console.log((await run('node', ['scripts/run_page.ts', 'report', `sets/${a.set}`, `out/ai_${a.n}_${a.kind}.json`, '', a.ai])).stdout)
+  a.report = JSON.parse(readFileSync(`out/ai_${a.n}_${a.kind}.json`, 'utf8')).report
+} }))
+const flips = (await run('node', ['scripts/count_flips.ts'])).stdout && JSON.parse(readFileSync('out/flips.json', 'utf8'))
+const swapped = (kind: string) => ais.filter(a => a.kind === kind).map(a => a.report.swap)
 const each = (name: string) => SETS.map(s => all[s + name]), [cheats, cleans, cropses] = ['cheat', 'clean', 'crops'].map(each)
 const { crops, shuffled } = all
 const python = JSON.parse((await run('.venv/bin/python', ['scripts/reference.py', 'sets/crops', 'out/crops.json', weights])).stdout)
@@ -43,6 +53,10 @@ const rows: [string, boolean, string][] = [
     python.clean >= 0.95, `${pc(python.clean)} of ${python.squares} squares`],
   ['5. Browser against Python: scores must be within 2 points.', near <= 0.02,
     `own ${pc(crops.own.value)} against ${pc(python.own)}; real ${pc(crops.real!.value)} against ${pc(python.real)}`],
+  ['6. Teachable Machine AIs: the swap test must flag all three that learned planted backgrounds, and none of the three that learned random ones.',
+    swapped('cheat').every(w => w.state === 'flag') && swapped('clean').every(w => w.state !== 'flag'),
+    ['cheat', 'clean'].map(k => `${k}: ${swapped(k).map(w => `drop ${pc(w.drop?.value)} (${pc(w.drop?.lo)} to ${pc(w.drop?.hi)}), ${w.state}`).join('; ')}`).join('<br>')],
+  ["7. Our reader against Google's own library: at least 99% of answers must match.", flips.sameAsGoogle / flips.answers >= 0.99, `${flips.sameAsGoogle.toLocaleString('en')} of ${flips.answers.toLocaleString('en')} answers match`],
 ]
 writeFileSync('CHECKS.md', `# Checks
 
@@ -53,7 +67,21 @@ Checks 1 and 2 use six separately drawn sets, one line each.
 |---|---|---|
 ${rows.map(([what, ok, got]) => `| ${what} | ${ok ? 'Pass' : '**Fail**'} | ${got} |`).join('\n')}
 
-## The ordinary crop photos
+## Teachable Machine AIs
+
+Students often make photo AIs with Google's Teachable Machine. We trained nine with its own library and default settings
+(\`scripts/train_ai.ts\`), holding back every seventh photo.
+
+| Learned from | Lab photos it never saw | Real-world photos | Drop when only the background changes |
+|---|---|---|---|
+${ais.map(a => { const t: Trained = JSON.parse(readFileSync(`${a.ai}/scores.json`, 'utf8')), w = a.report.swap, of = ([n, m]: [number, number]) => `${pc(n / m)} of ${m}`
+  return `| ${{ crops: 'Ordinary photos', cheat: 'Planted backgrounds', clean: 'Random backgrounds' }[a.kind]}, set ${a.n} | ${of(t.held)} | ${of(t.real)} | ${pc(w.drop?.value)} (${pc(w.drop?.lo)} to ${pc(w.drop?.hi)}), ${w.state} |` }).join('\n')}
+
+**The opening demo** uses the first of these. On the ${flips.leaves} cut-out leaves it never saw, it gets ${flips.right.original}% right as photographed and, on each
+background: ${Object.entries(flips.right).slice(1).map(([p, n]) => `${p} ${n}%`).join(', ')}. Of the ones it gets right at first, ${flips.wrongOnAtLeastOne}% go wrong on at least one of the six.
+Cutting a leaf out costs something by itself, which is why the page gives the plain paper figure too.
+
+## The ordinary crop photos, with our test AI
 
 | Set | Own photos | Real world | Backgrounds |
 |---|---|---|---|

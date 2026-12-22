@@ -16,7 +16,11 @@
   "type": "module",
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
-    "@huggingface/transformers": "^4.3.2"
+    "@huggingface/transformers": "^4.3.2",
+    "@tensorflow/tfjs-backend-cpu": "^4.22.0",
+    "@tensorflow/tfjs-backend-webgl": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
+    "@tensorflow/tfjs-layers": "^4.22.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66",

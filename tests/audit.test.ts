@@ -137,3 +137,25 @@ test('the last step of adding real photos says how sure the rise is', async () =
   const rep = await run(make('t', 25, 2, g => g), make('r', 20, 2, g => g + 2), 2)
   expect(rep.curve[0].gain).toBeUndefined(); expect(rep.curve.at(-1)!.gain!.lo).toBeGreaterThan(0)
 })
+
+// Someone's own AI: it looks at the background only (byte 0 is background in every scene) or at the subject only.
+const theirs = (photos: any[], at: number, classes = 3) => {
+  const ask = async (p: any[]) => p.map(q => { const c = [q[at], q[at + 1], q[at + 2]]; return c.indexOf(Math.max(...c)) })
+  return (async () => ({ ask, classes, answers: new Map(await Promise.all(photos.map(async p => [p, (await ask([await p.pixels()]))[0]] as const))) }))()
+}
+test('your own AI is scored on its own answers, and flagged when it follows the background', async () => {
+  const lab = scenes(30, g => g), field = scenes(12, g => (g + 1) % 3)
+  const rep = await audit(lab, field, ['g0', 'g1', 'g2'], fake('webgpu', MIDDLE), () => {}, () => {}, await theirs([...lab, ...field], 0, 5))
+  expect(rep.yours).toBe(true); expect(rep.own).toMatchObject({ value: 1, guess: 0.2 }); expect(rep.real).toMatchObject({ value: 0, guess: 0.2 })
+  expect(rep.swap.state).toBe('flag'); expect(rep.swap.drop!.value).toBeGreaterThan(0.9)
+  expect(rep.curve[0].score.value).toBeGreaterThan(0.9)   // the test AI, which looks at the subject, still answers "would real photos help?"
+})
+test('your own AI is not flagged when it looks at the subject', async () => {
+  const lab = scenes(30, g => g)
+  const rep = await audit(lab, [], ['g0', 'g1', 'g2'], fake('webgpu'), () => {}, () => {}, await theirs(lab, MIDDLE))
+  expect(rep.swap.state).not.toBe('flag'); expect(rep.swap.drop!.value).toBeCloseTo(0)
+})
+test('each step also says how well the real photos do on their own', async () => {
+  const rep = await run(make('t', 25, 2, g => g), make('r', 20, 2, g => g + 2), 2)
+  expect(rep.yours).toBe(false); expect(rep.curve[0].only).toBeUndefined(); expect(rep.curve.at(-1)!.only!.value).toBeGreaterThan(0.8)
+})

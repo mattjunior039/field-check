@@ -24,49 +24,69 @@ async function check(name: string, body: (page: Page) => Promise<void>, width = 
 const error = (page: Page) => page.textContent('#error')
 const says = (page: Page, text: RegExp) => page.locator('#report', { hasText: text }).waitFor({ timeout: 3000 })
 
-for (const [button, title] of [['Try the crop example', 'Crop example'], ['See a cheating AI', 'A cheating AI']])
-  await check(`"${button}" draws a report within 3 seconds with the model blocked`, async page => {
-    await page.click(`text=${button}`)
+const answer = async (page: Page) => { await page.waitForTimeout(700); return page.innerText('#mark') }
+await check('the demo leaf is right as photographed, and wrong on soil', async page => {
+  await page.locator('#mark', { hasText: 'Right' }).waitFor({ timeout: 15_000 })
+  await page.check('input[value=soil]', { force: true }); assert.match(await answer(page), /^Wrong, .*still the same leaf: Raspberry, healthy/)
+  await page.check('input[name=leaf][value="1"]', { force: true }); await answer(page)
+  assert.match((await page.getAttribute('#stage', 'aria-label'))!, /^Grape, black rot leaf, on soil$/)
+})
+await check('the demo works from the keyboard', async page => {
+  await page.locator('#mark', { hasText: 'Right' }).waitFor({ timeout: 15_000 })
+  await page.focus('input[name=place]:checked'); await page.keyboard.press('ArrowRight'); await answer(page)
+  assert.match((await page.getAttribute('#stage', 'aria-label'))!, /on grass$/)
+})
+for (const [id, title] of [['saved', 'Our sample AI, tested'], ['cheat', 'An AI we made cheat']])
+  await check(`"${title}" opens within 3 seconds with the model blocked`, async page => {
+    await page.click(`#${id}`)
     await page.locator('#report h1', { hasText: title }).waitFor({ timeout: 3000 })
     await says(page, /What to do next/); await says(page, /PlantVillage .* PlantDoc/)
     assert.equal(await page.locator('#report .squares').count(), 2)
     assert.equal(await page.locator('#report .photos.three img').count(), 3)
-    assert.ok(!/null|undefined|NaN/.test(await page.innerText('#report')))
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), title)
+    await page.click('summary'); assert.ok(!/null|undefined|NaN/.test(await page.innerText('#report')))
+    assert.equal(await page.locator('h1:visible').count(), 1)
   })
-await check('the cheating example says we planted it', async page => { await page.click('text=See a cheating AI'); await says(page, /We planted this one/) })
-await check('both examples stay one click away from each other', async page => {
-  await page.click('text=Try the crop example'); await says(page, /What to do next/)
-  await page.click('text=See a cheating AI'); await says(page, /We planted this one/)
-  assert.equal(await page.locator('h1:visible').count(), 1)
+await check('the live run judges every sample photo, even before the vision model arrives', async page => {
+  await page.route('https://huggingface.co/**', () => {})   // never answers
+  await page.click('#live'); await page.waitForFunction(() => document.querySelectorAll('#train-wall span').length >= 120, null, { timeout: 60_000 })
+  assert.equal(await page.locator('#real-wall span').count(), 120)
+  assert.match(await page.innerText('#real-count'), /^2\d of 120 right$/)
 })
-await check('works from the keyboard, and the report takes focus', async page => {
-  await page.focus('#crops'); await page.keyboard.press('Enter')
-  await page.waitForFunction(() => document.activeElement?.textContent === 'Crop example', null, { timeout: 3000 })
+await check('your own AI: a missing file, a wrong link and unknown classes are explained', async page => {
+  const ai = (names: string[]) => page.setInputFiles('#ai', names.map(n => `public/demo/ai/${n}`)), failed = async () => {
+    await page.click('text=Test it'); await page.waitForFunction(() => document.querySelector('#error')!.textContent, null, { timeout: 15_000 }); return (await error(page))!
+  }
+  await page.setInputFiles('#train', folder('mine', ['rust/a.jpg', 'healthy/b.jpg']))
+  await ai(['model.json', 'metadata.json']); assert.match(await failed(), /weights.bin is missing/)
+  await page.setInputFiles('#ai', []); await page.fill('#link', 'https://example.com/models/abc'); assert.match(await failed(), /not a Teachable Machine model/)
+  await ai(['model.json', 'metadata.json', 'weights.bin']); assert.match(await failed(), /need to match your AI's class names.*Apple - apple scab/)
 })
-await check('nothing is cut off on a phone', async page => {
-  await page.click('text=Try the crop example'); await says(page, /What to do next/)
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-}, 360)
+for (const width of [360, 820]) await check(`nothing is cut off at ${width} wide`, async page => {
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+  await page.locator('#mark', { hasText: 'Right' }).waitFor({ timeout: 15_000 }); assert.ok(await fits(), 'opening page')
+  await page.click('#saved'); await says(page, /What to do next/); assert.ok(await fits(), 'report')
+}, width)
 await check('no folder chosen: says what to do', async page => {
-  await page.click('text=Check my photos'); assert.equal(await error(page), 'Choose your training photos first.')
+  await page.click('text=Test it'); assert.equal(await error(page), 'Choose your training photos first.')
 })
 await check('loose photos: shows the shape we need', async page => {
-  await page.setInputFiles('#train', folder('loose', ['a.jpg', 'b.jpg'])); await page.click('text=Check my photos')
+  await page.setInputFiles('#train', folder('loose', ['a.jpg', 'b.jpg'])); await page.click('text=Test it')
   assert.match((await error(page))!, /own folder/)
 })
 await check('one level too high: says so', async page => {
-  await page.setInputFiles('#train', folder('high', ['train/rust/a.jpg', 'train/healthy/b.jpg'])); await page.click('text=Check my photos')
+  await page.setInputFiles('#train', folder('high', ['train/rust/a.jpg', 'train/healthy/b.jpg'])); await page.click('text=Test it')
   assert.match((await error(page))!, /one level too high/)
 })
 await check('model cannot be downloaded: says so in plain words', async page => {
-  await page.setInputFiles('#train', folder('fine', ['rust/a.jpg', 'healthy/b.jpg'])); await page.click('text=Check my photos')
+  await page.setInputFiles('#train', folder('fine', ['rust/a.jpg', 'healthy/b.jpg'])); await page.click('text=Test it')
   await page.waitForFunction(() => document.querySelector('#error')!.textContent, null, { timeout: 15_000 })
   assert.match((await error(page))!, /internet connection/)
   assert.ok(await page.isHidden('#working'))
 })
 await check('leaving during a run asks first', async page => {
   await page.route('https://huggingface.co/**', () => {})   // never answers, so the run stays at its first step
-  await page.setInputFiles('#train', folder('busy', ['rust/a.jpg', 'healthy/b.jpg'])); await page.click('text=Check my photos')
+  await page.setInputFiles('#train', folder('busy', ['rust/a.jpg', 'healthy/b.jpg'])); await page.click('text=Test it')
   await page.waitForSelector('#working:visible')
   const asked = page.waitForEvent('dialog', { timeout: 5000 }); page.click('text=Field Check').catch(() => {})   // the click waits for the dialog
   const dialog = await asked; assert.equal(dialog.type(), 'beforeunload'); await dialog.dismiss()
