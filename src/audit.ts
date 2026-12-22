@@ -1,9 +1,12 @@
 import { count, FolderError, list } from './files.ts'
-import { folds, predict, rng, score, scoreOf, shuffle, train as fit, type Rand } from './math.ts'
-import type { Embedder, Photo, Report } from './types.ts'
+import { folds, pairedDrop, predict, rng, score, scoreOf, shuffle, train as fit, type Model, type Rand } from './math.ts'
+import { cutSquare, enlarge, findSubject, swapBackground, type Found } from './subject.ts'
+import type { Embedder, Photo, Pixels, Report } from './types.ts'
 
 const MIN_TRAIN = 20, MIN_REAL = 10, FOLDS = 5, REPEATS = 5, STEPS = [2, 5, 10, 20], BATCH = 32
-type Read = { photo: Photo; group: number; whole: Float32Array }
+// Background tests: most photos used, fewest photos in all and per group, and the cut-offs for raising a flag.
+const MAX_CLEAR = 480, MIN_CLEAR = 50, MIN_CLEAR_GROUP = 8, BACKGROUND_MARGIN = 0.05, MIN_DROP = 0.03
+type Read = { photo: Photo; group: number; whole: Float32Array; found: Found | null }
 type Progress = (fraction: number, doing: string) => void
 
 /** Trains a test AI on the photos and measures it. `real` may be empty. */
@@ -15,7 +18,7 @@ export async function audit(train: Photo[], real: Photo[], names: string[], ai: 
   // 1. Read every photo once, skipping broken and repeated ones.
   const seen = new Set<string>(), broken: string[] = [], total = train.length + real.length
   let done = 0
-  const readAll = async (photos: Photo[], onRepeat: () => void) => {
+  const readAll = async (photos: Photo[], find: boolean, onRepeat: () => void) => {
     const out: Read[] = []
     for (let i = 0; i < photos.length; i += BATCH) {
       const batch: Photo[] = [], pixels = []
@@ -27,14 +30,14 @@ export async function audit(train: Photo[], real: Photo[], names: string[], ai: 
         seen.add(print); batch.push(photo); pixels.push(p)
       }
       const made = await ai.embed(pixels)
-      batch.forEach((photo, n) => out.push({ photo, group: photo.group, whole: made[n].whole }))
+      batch.forEach((photo, n) => out.push({ photo, group: photo.group, whole: made[n].whole, found: find ? findSubject(made[n].tiles, rand) : null }))
       done += Math.min(BATCH, photos.length - i)
-      onProgress(0.6 * done / total, 'Reading photos')
+      onProgress(0.4 * done / total, 'Reading photos')
     }
     return out
   }
   let repeats = 0, inBoth = 0
-  let lab = await readAll(train, () => repeats++), field = await readAll(real, () => inBoth++)
+  let lab = await readAll(train, true, () => repeats++), field = await readAll(real, false, () => inBoth++)
   if (broken.length) notes.push(`Couldn't open ${count(broken.length)}: ${list(broken)}. Try saving them as JPEG or PNG.`)
   if (repeats) notes.push(`Left out ${count(repeats)} that appeared more than once in the training folder.`)
   if (inBoth) notes.push(`Left out ${count(inBoth)} from the real-world folder because we had already seen the same photo.`)
@@ -52,18 +55,21 @@ export async function audit(train: Photo[], real: Photo[], names: string[], ai: 
   const x = (set: Read[]) => set.map(p => p.whole), y = (set: Read[]) => set.map(p => p.group)
 
   // 3. Own photos: every photo is judged by a classifier that never saw it.
-  onProgress(0.62, 'Testing on your own photos')
-  const part = folds(y(lab), FOLDS, rand), ownAnswers = Array<number>(lab.length)
+  onProgress(0.4, 'Testing on your own photos')
+  const part = folds(y(lab), FOLDS, rand), ownAnswers = Array<number>(lab.length), models: Model[] = []
   onFolds(lab.map((p, i) => ({ name: p.photo.name, fold: part[i] })))
   for (let f = 0; f < FOLDS; f++) {
-    const model = fit(x(lab.filter((_, i) => part[i] !== f)), y(lab.filter((_, i) => part[i] !== f)), k)
+    const others = lab.filter((_, i) => part[i] !== f), model = models[f] = fit(x(others), y(others), k)
     const held = lab.flatMap((_, i) => part[i] === f ? [i] : [])
     predict(model, held.map(i => lab[i].whole)).forEach((a, n) => { ownAnswers[held[n]] = a })
-    onProgress(0.62 + 0.1 * (f + 1) / FOLDS, 'Testing on your own photos')
+    onProgress(0.4 + 0.1 * (f + 1) / FOLDS, 'Testing on your own photos')
   }
   const own = score(y(lab), ownAnswers, k, rand)
 
-  // 4. Real-world photos, then again after adding a few of them to the training photos.
+  // 4. Backgrounds.
+  const backgrounds = await testBackgrounds(lab, part, models, k, ai, rand, f => onProgress(0.5 + 0.25 * f, 'Testing backgrounds'))
+
+  // 5. Real-world photos, then again after adding a few of them to the training photos.
   let realScore = null, realAnswers: number[] = [], curve: Report['curve'] = []
   if (field.length) {
     const model = fit(x(lab), y(lab), k)
@@ -75,10 +81,63 @@ export async function audit(train: Photo[], real: Photo[], names: string[], ai: 
   const [judged, answers] = field.length ? [field, realAnswers] : [lab, ownAnswers]
   return {
     groups, trainCount: lab.length, realCount: field.length, own, real: realScore,
-    background: { state: 'cant-tell', score: null, used: 0, skipped: lab.length },
-    swap: { state: 'cant-tell', same: null, other: null, drop: null },
+    ...backgrounds,
     curve, weakest: await weakest(judged, answers, groups), advice: [], notes, device: ai.device,
     seconds: (performance.now() - began) / 1000,
+  }
+}
+
+/** Can the background alone give the answer, and does the test AI change its mind when we swap it? */
+async function testBackgrounds(lab: Read[], part: number[], models: Model[], k: number, ai: Embedder, rand: Rand,
+  onProgress: (f: number) => void): Promise<Pick<Report, 'background' | 'swap'>> {
+  const clear = lab.flatMap((p, i) => p.found ? [i] : []), skipped = lab.length - clear.length
+  const byGroup = Array.from({ length: k }, (_, g) => shuffle(clear.filter(i => lab[i].group === g), rand)).filter(g => g.length >= MIN_CLEAR_GROUP)
+  let cap = Math.max(0, ...byGroup.map(g => g.length))
+  while (byGroup.reduce((s, g) => s + Math.min(g.length, cap), 0) > MAX_CLEAR) cap--
+  const used = byGroup.flatMap(g => g.slice(0, cap)), kinds = byGroup.length
+  if (kinds < 2 || used.length < MIN_CLEAR) return {
+    background: { state: 'cant-tell', score: null, used: used.length, skipped },
+    swap: { state: 'cant-tell', same: null, other: null, drop: null },
+  }
+
+  const kind = byGroup.flatMap((g, n) => g.slice(0, cap).map(() => n)), squares: Pixels[] = []
+  for (const i of used) squares.push(cutSquare(await lab[i].photo.pixels(), lab[i].found!.square))
+  const x: Float32Array[] = []
+  for (let i = 0; i < used.length; i += BATCH) {
+    x.push(...(await ai.embed(squares.slice(i, i + BATCH).map(enlarge))).map(e => e.whole))
+    onProgress(0.3 * x.length / used.length)
+  }
+  const fold = folds(kind, FOLDS, rand), guesses = Array<number>(used.length)
+  for (let f = 0; f < FOLDS; f++) {
+    const inside = used.flatMap((_, i) => fold[i] !== f ? [i] : []), held = used.flatMap((_, i) => fold[i] === f ? [i] : [])
+    const model = fit(inside.map(i => x[i]), inside.map(i => kind[i]), kinds)
+    predict(model, held.map(i => x[i])).forEach((a, n) => { guesses[held[n]] = a })
+  }
+  const alone = score(kind, guesses, kinds, rand)
+  onProgress(0.4)
+
+  // The same leaf on a background from its own group, then from another group. The first shows what the pasting itself costs.
+  const pick = (from: number[]) => from[Math.floor(rand() * from.length)]
+  const donors = used.map((_, i) => [
+    pick(used.flatMap((_, j) => kind[j] === kind[i] && j !== i ? [j] : [])),
+    pick(used.flatMap((_, j) => kind[j] !== kind[i] ? [j] : [])),
+  ])
+  const answers: number[][] = [[], []]
+  for (let i = 0; i < used.length; i += BATCH) {
+    const batch = used.slice(i, i + BATCH), photos = await Promise.all(batch.map(p => lab[p].photo.pixels()))
+    for (const way of [0, 1]) {
+      const made = await ai.embed(batch.map((p, n) => swapBackground(photos[n], lab[p].found!.subject, squares[donors[i + n][way]])))
+      batch.forEach((p, n) => answers[way].push(predict(models[part[p]], [made[n].whole])[0]))
+    }
+    onProgress(0.4 + 0.6 * answers[0].length / used.length)
+  }
+  const truth = used.map(i => lab[i].group), drop = pairedDrop(truth, answers[0], answers[1], k, rand)
+  return {
+    background: { state: alone.lo > alone.guess + BACKGROUND_MARGIN ? 'flag' : 'no-flag', score: alone, used: used.length, skipped },
+    swap: {
+      state: drop.value >= MIN_DROP && drop.lo > 0 ? 'flag' : 'no-flag',
+      same: score(truth, answers[0], k, rand), other: score(truth, answers[1], k, rand), drop,
+    },
   }
 }
 

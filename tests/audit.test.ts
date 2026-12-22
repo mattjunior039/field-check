@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { audit } from '../src/audit.ts'
 import { rng } from '../src/math.ts'
-import { broken, fake, photo } from './fake.ts'
+import { broken, fake, MIDDLE, photo, scene } from './fake.ts'
 
 const r = rng(7)
 /** Noise, plus a signal in the 40 bytes that belong to `group` (lab photos) or to `shown` (what the AI is misled by). */
@@ -63,4 +63,45 @@ test('the same photos give the same report', async () => {
   const train = make('t', 25, 2, g => g), real = make('r', 12, 2, () => null)
   const [a, b] = [await run(train, real, 2), await run(train, real, 2)]
   expect({ ...a, seconds: 0 }).toEqual({ ...b, seconds: 0 })
+})
+
+// Backgrounds are light and subjects dark, so the two are easy to tell apart. Each photo's colours differ slightly.
+const light = (step: number) => [0, 1, 2].map(c => 170 + (c === step ? 60 : 0) + r() * 20) as [number, number, number]
+const dark = (step: number) => [0, 1, 2].map(c => 10 + (c === step ? 60 : 0) + r() * 20) as [number, number, number]
+const scenes = (n: number, background: (g: number) => number, subject: boolean | ((i: number) => boolean) = true) =>
+  Array.from({ length: n * 3 }, (_, i) => scene(`s${i}`, i % 3, light(background(i % 3)), subject === true || (subject && subject(i)) ? dark(i % 3) : null))
+const any = () => Math.floor(r() * 3)
+const look = (photos: any[], from = 0) => audit(photos, [], ['g0', 'g1', 'g2'], fake('webgpu', from), () => {})
+
+test('an AI that reads a telling background is flagged by both tests', async () => {
+  const rep = await look(scenes(30, g => g))
+  expect(rep.background).toMatchObject({ state: 'flag', used: 90, skipped: 0 })
+  expect(rep.background.score!.guess).toBeCloseTo(1 / 3)
+  expect(rep.swap.state).toBe('flag'); expect(rep.swap.drop!.value).toBeGreaterThan(0.5)
+  expect(rep.swap.same!.value).toBeGreaterThan(0.9); expect(rep.swap.other!.value).toBeLessThan(0.3)
+})
+test('an AI that looks at the subject is not flagged for a telling background it ignores', async () => {
+  const rep = await look(scenes(30, g => g), MIDDLE)
+  expect(rep.background.state).toBe('flag'); expect(rep.swap.state).toBe('no-flag')
+  expect(rep.swap.drop!.value).toBeCloseTo(0)
+})
+test('mixed backgrounds are not flagged', async () => {
+  const rep = await look(scenes(30, any), MIDDLE)
+  expect(rep.background.state).toBe('no-flag'); expect(rep.swap.state).toBe('no-flag')
+})
+test('photos without a clear subject are skipped and counted', async () => {
+  const rep = await look(scenes(40, g => g, i => i < 90), MIDDLE)
+  expect(rep.background).toMatchObject({ used: 90, skipped: 30 })
+})
+test('fewer than 50 usable photos means we cannot tell', async () => {
+  const rep = await look(scenes(30, g => g, i => i < 45))
+  expect(rep.background).toMatchObject({ state: 'cant-tell', score: null }); expect(rep.swap).toEqual({ state: 'cant-tell', same: null, other: null, drop: null })
+})
+test('usable photos in only one group means we cannot tell', async () => {
+  const rep = await look(scenes(60, g => g, i => i % 3 === 0))
+  expect(rep.background.state).toBe('cant-tell')
+})
+test('backgrounds that say nothing score near guessing, so no photo is judged by a classifier that saw it', async () => {
+  const s = (await look(scenes(40, any))).background.score!
+  expect(s.lo).toBeLessThan(1 / 3); expect(s.hi).toBeLessThan(0.55)
 })
