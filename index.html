@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Field Check</title>
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <main>
+    <h1>Field Check</h1>
+    <form id="form">
+      <label>Training photos <input id="train" type="file" webkitdirectory multiple required></label>
+      <label>Real-world photos <input id="real" type="file" webkitdirectory multiple></label>
+      <button>Check my photos</button>
+    </form>
+    <div id="working" hidden><progress id="bar" max="1" value="0"></progress> <span id="doing" role="status"></span></div>
+    <p id="error" role="alert"></p>
+    <pre id="report"></pre>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

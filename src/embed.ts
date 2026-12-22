@@ -15,6 +15,16 @@ export async function toPixels(file: Blob): Promise<Pixels> {
   return ctx.getImageData(0, 0, SIZE, SIZE).data
 }
 
+/** A small JPEG of the photo, uncropped, as a data URL. */
+export async function toPicture(file: Blob): Promise<string> {
+  const photo = await createImageBitmap(file), scale = 160 / Math.max(photo.width, photo.height)
+  const canvas = new OffscreenCanvas(Math.max(1, photo.width * scale), Math.max(1, photo.height * scale))
+  canvas.getContext('2d')!.drawImage(photo, 0, 0, canvas.width, canvas.height)
+  photo.close()
+  const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 })).arrayBuffer())
+  return `data:image/jpeg;base64,${btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''))}`
+}
+
 function toTensor(photos: Pixels[]): Tensor {
   const area = SIZE * SIZE, out = new Float32Array(photos.length * 3 * area)
   photos.forEach((p, n) => {

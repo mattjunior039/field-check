@@ -138,8 +138,13 @@ function average(truth: number[], values: number[], k: number, rand: Rand): { va
   return { value, lo: draws[25], hi: draws[974] }
 }
 
+/** `right` says how often each photo was sorted correctly, from 0 to 1. */
+export function scoreOf(truth: number[], right: number[], k: number, rand: Rand): Score {
+  return { ...average(truth, right, k, rand), n: truth.length, guess: 1 / k }
+}
+
 export function score(truth: number[], pred: number[], k: number, rand: Rand): Score {
-  return { ...average(truth, truth.map((t, i) => +(t === pred[i])), k, rand), n: truth.length, guess: 1 / k }
+  return scoreOf(truth, truth.map((t, i) => +(t === pred[i])), k, rand)
 }
 
 /** How far the score falls from answers `a` to answers `b` on the same photos. */

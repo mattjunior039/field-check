@@ -1,19 +1,44 @@
-// Drives the real page in the installed Chrome. usage: node scripts/run_page.ts bench <folder> <out.json> [query]
+// Drives the real page in the installed Chrome.
+//   node scripts/run_page.ts bench <folder> <out.json> [query]
+//   node scripts/run_page.ts report <set folder holding train/ and real/> <out.json> [query]
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
-import { writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 
 const [mode, folder, out, query = ''] = process.argv.slice(2)
-if (mode !== 'bench') throw new Error(`unknown mode ${mode}`)
 const server = await (await createServer({ logLevel: 'warn', server: { port: 0 } })).listen()
 const browser = await chromium.launch({ channel: 'chrome', headless: false })
 try {
-  const page = await browser.newPage()
+  const context = await browser.newContext(), page = await context.newPage(), leaks: string[] = [], hosts = new Set<string>()
+  context.on('request', r => {
+    hosts.add(new URL(r.url()).host)
+    if (!['GET', 'HEAD'].includes(r.method()) || r.postData()) leaks.push(`${r.method()} ${r.url()}`)
+  })
   page.on('console', m => m.type() === 'error' && console.error('page:', m.text()))
   page.on('pageerror', e => console.error('page error:', e.message))
-  await page.goto(`${server.resolvedUrls!.local[0]}bench.html?${query}`)
-  await page.setInputFiles('#photos', folder)
-  await page.waitForFunction(() => (window as any).result, null, { timeout: 280_000 })
-  console.log(await page.textContent('#out'))
-  writeFileSync(out, JSON.stringify(await page.evaluate(() => (window as any).result)))
+  await page.goto(`${server.resolvedUrls!.local[0]}${mode === 'bench' ? 'bench.html' : ''}?debug=1&${query}`)
+  const wait = (test: () => unknown) => page.waitForFunction(test, null, { timeout: 280_000 })
+  if (mode === 'bench') {
+    await page.setInputFiles('#photos', folder)
+    await wait(() => (window as any).result)
+    console.log(await page.textContent('#out'))
+    writeFileSync(out, JSON.stringify(await page.evaluate(() => (window as any).result)))
+  } else {
+    await page.setInputFiles('#train', `${folder}/train`)
+    if (existsSync(`${folder}/real`)) await page.setInputFiles('#real', `${folder}/real`)
+    await page.click('text=Check my photos')
+    await wait(() => (window as any).fieldCheck.report || (window as any).fieldCheck.failed)
+    const { report, folds, failed } = await page.evaluate(() => (window as any).fieldCheck)
+    if (failed) throw new Error(`the page said: ${failed}`)
+    writeFileSync(out, JSON.stringify({ report, folds }))
+    const pc = (s: any) => s ? `${(s.value * 100).toFixed(1)}% (${(s.lo * 100).toFixed(1)}-${(s.hi * 100).toFixed(1)})` : 'none'
+    console.log(`${folder}: ${report.groups.length} groups, ${report.trainCount}+${report.realCount} photos, ${report.seconds.toFixed(0)} s on ${report.device}`)
+    console.log(`  own ${pc(report.own)}  real ${pc(report.real)}  guess ${(report.own.guess * 100).toFixed(1)}%`)
+    console.log(`  background ${report.background.state} ${pc(report.background.score)} used ${report.background.used} skipped ${report.background.skipped}`)
+    console.log(`  swap ${report.swap.state} same ${pc(report.swap.same)} other ${pc(report.swap.other)} drop ${pc(report.swap.drop)}`)
+    console.log(`  curve ${report.curve.map((c: any) => `+${c.added}: ${pc(c.score)}`).join('  ')}`)
+    for (const n of report.notes) console.log(`  note: ${n}`)
+  }
+  console.log('  downloaded from:', [...hosts].join(', '))
+  if (leaks.length) throw new Error(`requests that send data: ${leaks.join('; ')}`)
 } finally { await browser.close(); await server.close() }
