@@ -6,3 +6,5 @@ export interface Embedder {
   device: 'webgpu' | 'wasm'
   embed(photos: Pixels[]): Promise<Embedding[]>
 }
+/** Average of each group's accuracy, its 95% range, the photos behind it, and what guessing would score. */
+export type Score = { value: number; lo: number; hi: number; n: number; guess: number }
