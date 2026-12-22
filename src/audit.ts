@@ -1,3 +1,4 @@
+import { advice } from './advice.ts'
 import { count, FolderError, list } from './files.ts'
 import { folds, pairedDrop, predict, rng, score, scoreOf, shuffle, train as fit, type Model, type Rand } from './math.ts'
 import { cutSquare, enlarge, findSubject, swapBackground, type Found } from './subject.ts'
@@ -79,12 +80,13 @@ export async function audit(train: Photo[], real: Photo[], names: string[], ai: 
   }
 
   const [judged, answers] = field.length ? [field, realAnswers] : [lab, ownAnswers]
-  return {
+  const report = {
     groups, trainCount: lab.length, realCount: field.length, own, real: realScore,
     ...backgrounds,
-    curve, weakest: await weakest(judged, answers, groups), advice: [], notes, device: ai.device,
+    curve, weakest: await weakest(judged, answers, groups), notes, device: ai.device,
     seconds: (performance.now() - began) / 1000,
   }
+  return { ...report, advice: advice(report) }
 }
 
 /** Can the background alone give the answer, and does the test AI change its mind when we swap it? */
