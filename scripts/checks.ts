@@ -35,6 +35,7 @@ await Promise.all([1, 2, 3].map(async () => { for (let a; a = left.shift();) {
 } }))
 const flips = (await run('node', ['scripts/count_flips.ts'])).stdout && JSON.parse(readFileSync('out/flips.json', 'utf8'))
 const swapped = (kind: string) => ais.filter(a => a.kind === kind).map(a => a.report.swap)
+const sample: Report = JSON.parse(readFileSync('public/examples/sample.json', 'utf8'))   // from save_examples.ts
 const each = (name: string) => SETS.map(s => all[s + name]), [cheats, cleans, cropses] = ['cheat', 'clean', 'crops'].map(each)
 const { crops, shuffled } = all
 const python = JSON.parse((await run('.venv/bin/python', ['scripts/reference.py', 'sets/crops', 'out/crops.json', weights])).stdout)
@@ -82,7 +83,24 @@ ${ais.map(a => { const t: Trained = JSON.parse(readFileSync(`${a.ai}/scores.json
 
 **The opening demo** uses the first of these. On the ${flips.leaves} cut-out leaves it never saw, it gets ${flips.right.original}% right as photographed and, on each
 background: ${Object.entries(flips.right).slice(1).map(([p, n]) => `${p} ${n}%`).join(', ')}. Of the ones it gets right at first, ${flips.wrongOnAtLeastOne}% go wrong on at least one of the six.
-Cutting a leaf out costs something by itself, which is why the page gives the plain paper figure too.
+Cutting a leaf out costs something by itself, which is why the page gives the plain paper figure too. An earlier version got 36.7% on soil,
+but that picture had other leaves in it, as did two others. A reviewer spotted this, and the backgrounds are now bare.
+
+**The sample run** (the button on the first screen) uses ${sample.trainCount} of that AI's training photos and ${sample.realCount} real-world ones we picked by eye: mostly leaves, no
+captions or watermarks. The AI gets ${pc(sample.real!.value)} of the real ones right, against ${pc(ais[0].report.real!.value)} on all ${ais[0].report.real!.n}, and its score drops ${pc(sample.swap.drop?.value)} when backgrounds change.
+
+**Real models.** We gave the page ten public Teachable Machine links found on GitHub. Nine were image AIs and opened. One was a sound AI, and
+the page turned it down.
+
+## A few real photos against many lab photos
+
+These are quick test AIs, scored on real-world photos they never saw. The sample run has fewer groups to pick from, so its scores are higher.
+
+| Photos | All the lab photos | Only 5 real per group | Lab plus 5 real |
+|---|---|---|---|
+${[['Sample run', sample] as const, ...cropses.map((r, i) => [`Ordinary set ${i + 1}`, r] as const)].map(([name, r]) => {
+  const five = r.curve.find(c => c.added === 5)!
+  return `| ${name}, ${r.groups.length} groups | ${pc(r.curve[0].score.value)} | ${pc(five.only?.value)} | ${pc(five.score.value)} |` }).join('\n')}
 
 ## The ordinary crop photos, with our test AI
 

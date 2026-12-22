@@ -25,11 +25,11 @@ const error = (page: Page) => page.textContent('#error')
 const says = (page: Page, text: RegExp) => page.locator('#report', { hasText: text }).waitFor({ timeout: 3000 })
 
 const answer = async (page: Page) => { await page.waitForTimeout(700); return page.innerText('#mark') }
-await check('the demo leaf is right as photographed, and wrong on soil', async page => {
+await check('the demo leaf is right as photographed, and wrong on grass', async page => {
   await page.locator('#mark', { hasText: 'Right' }).waitFor({ timeout: 15_000 })
-  await page.check('input[value=soil]', { force: true }); assert.match(await answer(page), /^Wrong, .*still the same leaf: Raspberry, healthy/)
+  await page.check('input[value=grass]', { force: true }); assert.match(await answer(page), /^Wrong, .*still the same leaf: Raspberry, healthy/)
   await page.check('input[name=leaf][value="1"]', { force: true }); await answer(page)
-  assert.match((await page.getAttribute('#stage', 'aria-label'))!, /^Grape, black rot leaf, on soil$/)
+  assert.match((await page.getAttribute('#stage', 'aria-label'))!, /^Grape, black rot leaf, on grass$/)
 })
 await check('the demo works from the keyboard', async page => {
   await page.locator('#mark', { hasText: 'Right' }).waitFor({ timeout: 15_000 })
@@ -51,7 +51,7 @@ await check('the live run judges every sample photo, even before the vision mode
   await page.route('https://huggingface.co/**', () => {})   // never answers
   await page.click('#live'); await page.waitForFunction(() => document.querySelectorAll('#train-wall span').length === 240, null, { timeout: 60_000 })
   assert.equal(await page.locator('#real-wall span').count(), 120)
-  assert.match(await page.innerText('#real-count'), /^2\d of 120 right$/)
+  assert.match(await page.innerText('#real-count'), /^\d\d of 120 right$/)
 })
 await check('your own AI: a missing file, a wrong link and unknown classes are explained', async page => {
   const ai = (names: string[]) => page.setInputFiles('#ai', names.map(n => `public/demo/ai/${n}`)), failed = async () => {

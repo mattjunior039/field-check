@@ -1,7 +1,7 @@
 import { h } from './report.ts'
 import type { Pixels } from './types.ts'
 
-const PLACES: [string, string][] = [['', 'Original'], ['grass', 'Grass'], ['soil', 'Soil'], ['straw', 'Straw'], ['mat', 'Dark mat'], ['carpet', 'Blue carpet'], ['paper', 'Plain paper']]
+const PLACES: [string, string][] = [['', 'Original'], ['grass', 'Grass'], ['soil', 'Soil'], ['straw', 'Straw'], ['mat', 'Dark mat'], ['gravel', 'Gravel'], ['paper', 'Plain paper']]
 const $ = (id: string) => document.getElementById(id)!
 export const spoken = (group: string) => group.replace(' - ', ', ')
 

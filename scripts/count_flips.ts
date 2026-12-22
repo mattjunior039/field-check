@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 import { readFileSync, writeFileSync } from 'node:fs'
 
 type Leaf = [group: string, name: string, held: boolean]
-const leaves: Leaf[] = JSON.parse(readFileSync('out/cutouts/list.json', 'utf8')), PLACES = ['grass', 'soil', 'straw', 'mat', 'carpet', 'paper']
+const leaves: Leaf[] = JSON.parse(readFileSync('out/cutouts/list.json', 'utf8')), PLACES = ['grass', 'soil', 'straw', 'mat', 'gravel', 'paper']
 const server = await (await createServer({ logLevel: 'warn', server: { port: 0, watch: null } })).listen(), browser = await chromium.launch({ channel: 'chrome' })
 try {
   // One page each: two copies of TensorFlow.js on one page get in each other's way.

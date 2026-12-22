@@ -2,13 +2,14 @@
 
 **Test a photo AI on the real world before people rely on it.**
 
-**[Open Field Check](https://mattjunior039.github.io/field-check/)**, then put the leaf on "Soil". It needs no photos, account or install.
+**[Open Field Check](https://mattjunior039.github.io/field-check/)**, then put the leaf on "Gravel". It needs no photos, account or install.
 
-![A raspberry leaf moved onto soil. The AI now says apple scab, and is 80% sure.](docs/home.png)
+![A healthy raspberry leaf moved onto gravel. The AI now says apple scab, a disease, and is 83% sure.](docs/home.png)
 
 Anyone can now make a photo AI in minutes with Google's [Teachable Machine](https://teachablemachine.withgoogle.com/), and it shows you
 a score on your own photos. That score can be badly wrong about everyone else's. We trained one on crop diseases with its library:
-it got **89%** of new lab photos right and **17%** of 808 real-world ones. Move one of its lab leaves onto soil and it often changes its answer.
+it got **89%** of new lab photos right and **17%** of 808 real-world ones. Move one of its
+lab leaves onto grass or gravel and it often changes its answer.
 
 Field Check is for the person who made the AI, such as a student about to share a class project. Give it your AI, the photos it learned
 from and a few from the real world. It answers four questions:
@@ -28,15 +29,18 @@ We trained nine AIs with Teachable Machine's own library and default settings, t
 
 | Learned from (three AIs each) | Lab photos it never saw | Real-world photos | Drop when only the background changes | Verdict |
 |---|---|---|---|---|
-| Ordinary lab photos | 89 to 92% | 17 to 20% | 7 to 8 points | Warning on 3 of 3 |
+| Ordinary lab photos | 89 to 92% | 17 to 20% | 6 to 8 points | Warning on 3 of 3 |
 | A planted background for each disease | 95 to 98% | 11 to 16% | 19 to 27 points | Warning on 3 of 3 |
 | Backgrounds dealt out at random | 82 to 85% | 14 to 20% | 1 to 2 points | "Can't tell" on 3 of 3 |
 
 So it isn't one unlucky AI, and the ones we made cheat had the best lab scores of all. It also shows that backgrounds are only part of the
-problem: the AIs that couldn't learn from them did no better outside. What helped was real photos. In our sample run, a test AI trained on
-five real photos per group beat one trained on all 240 lab photos, 82% to 67%.
+problem: the AIs that couldn't learn from them did no better outside.
 
-[CHECKS.md](CHECKS.md) has every number, including what failed and what we changed.
+**What helped was a handful of real photos.** On all six photo sets we drew, a test AI trained on just five real photos per group (135 in
+all) beat one trained on about 1,000 lab photos: 53 to 56% right on new real photos, against 37 to 45%. So the report often tells people to stop taking
+more desk photos and go outside.
+
+[CHECKS.md](CHECKS.md) has the full results, including what failed and what we changed.
 
 ## Try it on your own AI
 
@@ -70,7 +74,7 @@ it still runs, but a few hundred photos can take half an hour or more. The first
 - **"No warning" is not an all-clear.** With a few hundred photos the background test often can't tell, and says so.
 - **The subject has to be near the middle** with some background around it. Other photos are left out of the background tests, and the report says how many.
 - **It only opens standard image models from Teachable Machine.** We tried ten public links: nine image models opened, and it correctly turned down a sound one.
-- **We only measured it on crop photos.** The real-world ones were found online, so they aren't one farmer's field.
+- **We only measured it on crop photos.** The real-world ones were found online, so they aren't one farmer's field. For the sample run we picked 120 that mostly show leaves, with no caption or watermark; on all 808 the AI scored about the same.
 - **Several photos of the same thing** can make scores look too high, so keep one of each. Exact copies are removed.
 
 ## Run it yourself

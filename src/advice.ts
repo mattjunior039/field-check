@@ -1,11 +1,12 @@
-import type { Report } from './types.ts'
+import type { Change, Report } from './types.ts'
 
 export const percent = (n: number) => `${Math.round(n * 100)}%`
 
-export const points = (n: number) => { const v = Math.abs(Math.round(n * 100)); return v === 0 ? 'less than 1 point' : `${v} point${v === 1 ? '' : 's'}` }
+/** The swap test's fall, as measured. */
+export const dropPoints = ({ swap }: Pick<Report, 'swap'>) => { const n = Math.abs(swap.drop!.value * 100); return n < 0.05 ? 'less than 0.1 points' : `${n.toFixed(1)} points` }
 
-/** The swap test's fall, counted between the two whole numbers shown beside it so that they always agree. */
-export const dropPoints = ({ swap }: Pick<Report, 'swap'>) => points((Math.round(swap.same!.value * 100) - Math.round(swap.other!.value * 100)) / 100)
+/** What to say when adding real photos gave no clear rise. */
+export const luck = (gain: Change) => gain.lo > 0 ? null : gain.value > 0 ? 'The rise could be luck: there are too few photos to be sure.' : 'Adding real photos made no clear difference here.'
 
 /** What to do next: one to three sentences, most important first. */
 export function advice(r: Omit<Report, 'advice'>): string[] {

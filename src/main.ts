@@ -9,7 +9,7 @@ import type { Job, Live } from './worker.ts'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const query = new URLSearchParams(location.search), debug: any = query.has('debug') ? (window as any).fieldCheck = {} : {}
-const CREDIT = 'Photos: PlantVillage (Hughes and Salathé, CC BY-SA 3.0) for training, PlantDoc (Singh et al., CC BY 4.0) for the real world. PlantDoc’s photos were found online; we left out ones with watermarks or captions.'
+const CREDIT = 'Photos: PlantVillage (Hughes and Salathé, CC BY-SA 3.0) for training, PlantDoc (Singh et al., CC BY 4.0) for the real world. PlantDoc’s photos were found online. We picked ones that mostly show leaves, with no caption or watermark.'
 const SAMPLE: About = { sample: true, title: 'Our sample AI, tested', credit: CREDIT,
   intro: 'It learned crop diseases from single leaves on a lab bench. On lab leaves it had never seen, it got 89% right. Then we showed it 120 photos from the real world.' }
 const CHEAT: About = { sample: true, title: 'An AI we made cheat', credit: `${CREDIT} We changed the training backgrounds.`,

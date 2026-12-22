@@ -11,7 +11,7 @@ Checks 1 and 2 use six separately drawn sets, one line each.
 | 4. Subject finding: 95% of background squares should have under 1% leaf. Reported only. | Pass | 98.9% of 816 squares |
 | 5. Browser against Python: scores must be within 2 points. | Pass | own 94.5% against 94.2%; real 40.7% against 39.6% |
 | 6. Teachable Machine AIs: the swap test must flag all three that learned planted backgrounds, and none of the three that learned random ones. | Pass | cheat: drop 18.5% (16.6% to 20.5%), flag; drop 21.7% (19.9% to 23.7%), flag; drop 27.3% (25.1% to 29.4%), flag<br>clean: drop 1.0% (-0.3% to 2.2%), cant-tell; drop 1.7% (0.5% to 2.8%), cant-tell; drop 1.4% (0.1% to 2.7%), cant-tell |
-| 7. Our reader against Google's own library: at least 99% of answers must match. | Pass | 6,851 of 6,867 answers match |
+| 7. Our reader against Google's own library: at least 99% of answers must match. | Pass | 6,854 of 6,867 answers match |
 
 ## Teachable Machine AIs
 
@@ -32,8 +32,29 @@ backgrounds are only part of the problem.
 | Random backgrounds, set 3 | 82.1% of 145 | 19.2% of 750 | 1.4% (0.1% to 2.7%), cant-tell |
 
 **The opening demo** uses the first of these. On the 147 cut-out leaves it never saw, it gets 89.1% right as photographed and, on each
-background: grass 51%, soil 36.7%, straw 42.9%, mat 67.3%, carpet 51%, paper 67.3%. Of the ones it gets right at first, 76.3% go wrong on at least one of the six.
-Cutting a leaf out costs something by itself, which is why the page gives the plain paper figure too.
+background: grass 51%, soil 56.5%, straw 46.9%, mat 67.3%, gravel 49%, paper 71.4%. Of the ones it gets right at first, 70.2% go wrong on at least one of the six.
+Cutting a leaf out costs something by itself, which is why the page gives the plain paper figure too. An earlier version got 36.7% on soil,
+but that picture had other leaves in it, as did two others. A reviewer spotted this, and the backgrounds are now bare.
+
+**The sample run** (the button on the first screen) uses 240 of that AI's training photos and 120 real-world ones we picked by eye: mostly leaves, no
+captions or watermarks. The AI gets 15.8% of the real ones right, against 16.9% on all 808, and its score drops 4.3% when backgrounds change.
+
+**Real models.** We gave the page ten public Teachable Machine links found on GitHub. Nine were image AIs and opened. One was a sound AI, and
+the page turned it down.
+
+## A few real photos against many lab photos
+
+These are quick test AIs, scored on real-world photos they never saw. The sample run has fewer groups to pick from, so its scores are higher.
+
+| Photos | All the lab photos | Only 5 real per group | Lab plus 5 real |
+|---|---|---|---|
+| Sample run, 10 groups | 64.7% | 87.0% | 87.0% |
+| Ordinary set 1, 27 groups | 40.8% | 55.6% | 56.5% |
+| Ordinary set 2, 27 groups | 44.6% | 54.5% | 59.0% |
+| Ordinary set 3, 27 groups | 39.8% | 54.9% | 56.9% |
+| Ordinary set 4, 27 groups | 41.9% | 54.6% | 56.9% |
+| Ordinary set 5, 27 groups | 36.8% | 52.8% | 53.9% |
+| Ordinary set 6, 27 groups | 39.0% | 55.1% | 56.2% |
 
 ## The ordinary crop photos, with our test AI
 

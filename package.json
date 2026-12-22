@@ -10,7 +10,7 @@
     "build": "tsc && vite build",
     "test": "vitest run",
     "bench": "node scripts/run_page.ts bench sets/bench out/bench.json",
-    "checks": "npm run build && node scripts/checks.ts && node scripts/save_examples.ts",
+    "checks": "npm run build && node scripts/save_examples.ts && node scripts/checks.ts",
     "test:page": "npm run build && node scripts/test_page.ts"
   },
   "type": "module",
