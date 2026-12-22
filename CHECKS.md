@@ -1,13 +1,13 @@
 # Checks
 
 Run with `npm run checks` on the real page in Chrome. Photos: PlantVillage and PlantDoc, built by `scripts/make_sets.py`.
-Checks 1 and 2 use four separately drawn sets, one line each.
+Checks 1 and 2 use six separately drawn sets, one line each.
 
 | Check | Result | What we got |
 |---|---|---|
-| 1. Planted cheat: each group gets its own background. Both background tests must flag it. | **Fail** | background alone 98.9% (guessing 4.3%), flag; drop after swapping 3.3% (2.1% to 4.6%), flag<br>background alone 99.2% (guessing 4.0%), flag; drop after swapping 2.9% (1.9% to 3.9%), no-flag<br>background alone 97.7% (guessing 4.0%), flag; drop after swapping 3.1% (2.0% to 4.2%), flag<br>background alone 96.6% (guessing 3.8%), flag; drop after swapping 5.8% (4.5% to 7.1%), flag |
-| 2. Planted clean set: backgrounds dealt out at random. Neither test may flag it. | Pass | background alone 4.2% (guessing 4.2%), no-flag; drop after swapping 0.5% (-0.1% to 1.2%), no-flag<br>background alone 3.4% (guessing 4.0%), no-flag; drop after swapping -0.0% (-0.6% to 0.5%), no-flag<br>background alone 5.4% (guessing 4.0%), no-flag; drop after swapping 0.2% (-0.4% to 0.8%), no-flag<br>background alone 3.8% (guessing 3.8%), no-flag; drop after swapping 0.8% (0.0% to 1.6%), no-flag |
-| 3. Shuffled labels: the score must be within 3 points of guessing, and the background test must not flag. | Pass | own photos 3.7% (guessing 3.7%); background alone 4.4%, no-flag |
+| 1. Planted cheat: each group gets its own background. Both background tests must flag it. | Pass | background alone 98.9% (guessing 4.3%), flag; drop after swapping 3.3% (2.1% to 4.6%), flag<br>background alone 99.2% (guessing 4.0%), flag; drop after swapping 2.9% (1.9% to 3.9%), flag<br>background alone 97.7% (guessing 4.0%), flag; drop after swapping 3.1% (2.0% to 4.2%), flag<br>background alone 96.6% (guessing 3.8%), flag; drop after swapping 5.8% (4.5% to 7.1%), flag<br>background alone 98.8% (guessing 4.0%), flag; drop after swapping 3.5% (2.2% to 4.8%), flag<br>background alone 98.4% (guessing 4.0%), flag; drop after swapping 2.9% (1.9% to 4.0%), flag |
+| 2. Planted clean set: backgrounds dealt out at random. Neither test may flag it. | Pass | background alone 4.2% (guessing 4.2%), no-flag; drop after swapping 0.5% (-0.1% to 1.2%), no-flag<br>background alone 3.4% (guessing 4.0%), no-flag; drop after swapping -0.0% (-0.6% to 0.5%), no-flag<br>background alone 5.4% (guessing 4.0%), no-flag; drop after swapping 0.2% (-0.4% to 0.8%), no-flag<br>background alone 3.8% (guessing 3.8%), no-flag; drop after swapping 0.8% (0.0% to 1.6%), no-flag<br>background alone 3.6% (guessing 4.0%), no-flag; drop after swapping 0.3% (-0.3% to 0.9%), no-flag<br>background alone 4.0% (guessing 4.0%), no-flag; drop after swapping 0.0% (-0.5% to 0.6%), no-flag |
+| 3. Shuffled labels: both scores must be within 3 points of guessing, and neither background test may flag. | Pass | own photos 3.7% (guessing 3.7%), real world 2.8%; background alone 4.4% (guessing 3.7%), no-flag; drop after swapping 0.3% (-0.3% to 0.8%), no-flag |
 | 4. Subject finding: 95% of background squares should have under 1% leaf. Reported only. | Pass | 98.9% of 816 squares |
 | 5. Browser against Python: scores must be within 2 points. | Pass | own 94.5% against 94.2%; real 40.7% against 39.6% |
 
@@ -19,25 +19,59 @@ Checks 1 and 2 use four separately drawn sets, one line each.
 | 2 | 95.6% | 44.7% | background alone 33.0% (guessing 3.8%), flag; drop after swapping 0.6% (0.0% to 1.3%), no-flag |
 | 3 | 94.2% | 39.8% | background alone 31.8% (guessing 3.8%), flag; drop after swapping 0.2% (-0.5% to 0.9%), no-flag |
 | 4 | 94.0% | 42.0% | background alone 27.9% (guessing 3.7%), flag; drop after swapping 0.8% (0.2% to 1.4%), no-flag |
+| 5 | 95.1% | 37.0% | background alone 33.4% (guessing 3.8%), flag; drop after swapping 0.1% (-0.3% to 0.6%), no-flag |
+| 6 | 94.5% | 38.9% | background alone 30.5% (guessing 3.8%), flag; drop after swapping -0.2% (-0.7% to 0.4%), no-flag |
 
-The background gives away a lot in all four. The drop after swapping sits close to the 3-point cut-off, so whether it is
-flagged depends on which photos were drawn. Read it as a small effect.
+The background gives away part of the answer, but on these six sets this test AI barely used it. Another AI trained on the same
+photos might. In a separate test on Dec 21, a standard image model lost 9 points when backgrounds were swapped (see `first-test/`).
+
+With the labels shuffled, adding real photos still raises the real-world score, to 40.9%. That is expected: the added photos
+have correct labels.
+
+## Smaller sets
+
+Each set again, cut to its first 10 groups: about 390 training photos and 100 real ones. We set one rule before running these: if more
+than one clean set was flagged, the cut-offs weren't fit for small sets.
+
+| Photos | Background test | Swap test | Drops |
+|---|---|---|---|
+| Ordinary | 6 flag, 0 no-flag, 0 cant-tell | 1 flag, 2 no-flag, 3 cant-tell | 2.3%, 1.1%, 1.5%, 0.9%, -0.1%, -0.2% |
+| Planted cheat | 6 flag, 0 no-flag, 0 cant-tell | 3 flag, 0 no-flag, 3 cant-tell | 3.2%, 1.0%, 2.0%, 2.2%, 1.7%, 4.0% |
+| Planted clean | 0 flag, 6 no-flag, 0 cant-tell | 0 flag, 6 no-flag, 0 cant-tell | 0.0%, -0.3%, 0.3%, 0.4%, 0.0%, 0.4% |
+
+So with a few hundred photos the background test still works well, but the swap test often can't tell. The page says so instead of
+giving a clean result.
 
 ## Cut-offs
 
-Set on Dec 21 from tests in Python, before the page existed, and not changed since:
+Set on Dec 21 from tests in Python, before the page existed, except where it says otherwise:
 
-- Subject finding: subject and background must be at least 0.6 apart.
+- Subject finding: subject and background must be at least 0.6 apart, and the subject must fill half the middle of the photo (added later).
 - Background test: flag when the bottom of the score's range is above guessing + 5 points.
-- Swap test: flag when the drop is 3 points or more and its range is above zero.
+- Swap test: flag when the drop is 2 points or more (3 at first) and its range is above zero.
+- "No warning" needs the whole range to be low: under guessing + 10 points for the background test, and under a 2-point drop for the
+  swap test. Anything between is "can't tell" (added later).
 
 ## What changed after seeing results
 
 **Leaves that fill the frame.** Looking at a finished report showed a corn leaf mistaken for background. Measured against
 PlantVillage's outlines, 57 to 67 photos in each set of about 870 gave a "background" square that was mostly leaf. The subject must
-now fill at least half of the photo's middle, which lifted check 4 from about 92% to about 97%. Every other cut-off stayed the same.
+now fill at least half of the photo's middle, which lifted check 4 from about 92% to the figure above.
 
 **One background was too few.** The swap test first tried each photo on one random background of each kind. Check 1 then failed: a
 2.3-point drop, not flagged. Repeating the random draw on the same photos in Python gave drops from 3.3 to 5.8 points, so one draw
 was too noisy. Each photo is now tried on five backgrounds of each kind. Sets 2 and 3 were built after
 that change, and set 4 after both changes.
+
+**The swap cut-off went from 3 points to 2.** With the two fixes above in place, the planted cheat in set 2 dropped by 2.9 points
+and wasn't flagged. By then the test was much steadier: in nine runs with no planted cheat (four clean, four ordinary, one
+shuffled) the drop was never above 0.8 points, and in four cheats it was never below 2.9. So the line moved to 2. Because that
+was chosen after seeing sets 1 to 4, sets 5 and 6 were built afterwards to test it, with the rule that one wrong verdict on
+either would remove the swap test. Both came out right.
+
+**A result we first left out.** When we moved that line we overlooked an earlier run on a smaller ordinary set, which dropped by 2.3 points
+and is flagged under the new rule. A reviewer spotted it. It may be real, since backgrounds alone scored 55% on that set. It led to the
+"Smaller sets" section above, where that set is the first ordinary one.
+
+**"No warning" was too generous.** The same review found that any result short of a warning was called "no warning", even with too few
+photos to know. "Can't tell" now covers those.
