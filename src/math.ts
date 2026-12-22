@@ -60,19 +60,30 @@ export function train(x: Float32Array[], y: number[], k: number): Model {
   for (let j = 0; j < d; j++) std[j] = Math.sqrt(std[j]) || 1
   const a = design(x, mean, std)
 
-  // Largest stretch of the data sets the step size (power iteration).
-  let v = new Float64Array(w).fill(1), top = 1
-  for (let round = 0; round < 20; round++) {
-    const next = new Float64Array(w)
-    for (let i = 0; i < n; i++) {
-      let dot = 0
-      for (let j = 0; j < w; j++) dot += a[i * w + j] * v[j]
-      for (let j = 0; j < w; j++) next[j] += dot * a[i * w + j] / n
-    }
-    top = Math.hypot(...next)
-    v = next.map(q => q / top)
+  // 0.5 X'X/n + penalty bounds the curvature. Stepping by its inverse undoes the correlation between columns,
+  // so tens of rounds are enough instead of hundreds. L is its Cholesky factor.
+  const L = new Float64Array(w * w)
+  for (let i = 0; i < n; i++) for (let r = 0, o = i * w; r < w; r++) {
+    const v = 0.5 * a[o + r] / n
+    for (let c = 0; c <= r; c++) L[r * w + c] += v * a[o + c]
   }
-  const step = 1 / (0.55 * top + penalty)  // 0.5 is the bound; the extra covers an unfinished power iteration
+  for (let r = 0; r < d; r++) L[r * w + r] += penalty
+  for (let r = 0; r < w; r++) for (let c = 0; c <= r; c++) {
+    let v = L[r * w + c]
+    for (let j = 0; j < c; j++) v -= L[r * w + j] * L[c * w + j]
+    L[r * w + c] = r === c ? Math.sqrt(v) : v / L[c * w + c]
+  }
+  const solve = (b: Float64Array) => {
+    for (let r = 0; r < w; r++) {
+      let v = b[r]
+      for (let j = 0; j < r; j++) v -= L[r * w + j] * b[j]
+      b[r] = v / L[r * w + r]
+    }
+    for (let r = w - 1; r >= 0; r--) {
+      const v = b[r] /= L[r * w + r]
+      for (let j = 0; j < r; j++) b[j] -= L[r * w + j] * v
+    }
+  }
 
   // Nesterov's accelerated descent, restarted whenever momentum points uphill.
   let now = new Float64Array(k * w), ahead = now.slice(), t = 1
@@ -94,18 +105,21 @@ export function train(x: Float32Array[], y: number[], k: number): Model {
       }
     }
     let worst = 0, uphill = 0
-    const next = new Float64Array(k * w)
     for (let q = 0; q < grad.length; q++) {
       if (q % w !== d) grad[q] += penalty * ahead[q]
       worst = Math.max(worst, Math.abs(grad[q]))
-      next[q] = ahead[q] - step * grad[q]
+    }
+    const move = grad.slice(), next = new Float64Array(k * w)
+    for (let c = 0; c < k; c++) solve(move.subarray(c * w, (c + 1) * w))
+    for (let q = 0; q < grad.length; q++) {
+      next[q] = ahead[q] - move[q]
       uphill += grad[q] * (next[q] - now[q])
     }
     if (uphill > 0) t = 1
     const t2 = (1 + Math.sqrt(1 + 4 * t * t)) / 2
     for (let q = 0; q < next.length; q++) ahead[q] = next[q] + (t - 1) / t2 * (next[q] - now[q])
     now = next; t = t2
-    if (worst < 1e-4) break
+    if (worst < 1e-3) break
   }
   return { k, mean, std, weights: now }
 }
