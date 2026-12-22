@@ -1,0 +1,2 @@
+strict background pixels: classes 36 guess 2.8% train 4296 test 1424 score 24.4% shuffled 3.3%
+exit 0
