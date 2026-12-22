@@ -44,3 +44,10 @@ test('trimming a huge folder is mentioned', () => {
   const { groups, notes } = prepare([...many(2000, 'p/a'), ...many(2000, 'p/b')], [])
   expect(groups.map(g => g.train.length)).toEqual([1500, 1500]); expect(notes.join()).toContain('3,000')
 })
+
+test('photos saved as .jfif count as photos', () =>
+  expect(readFolder([file('t/a/1.jfif'), file('t/b/2.jpg')]).groups.size).toBe(2))
+test('too many groups to give each enough photos is explained before anything runs', () => {
+  const many = (kind: string, n: number) => Array.from({ length: 102 * n }, (_, i) => file(`${kind}/g${i % 102}/${i}.jpg`))
+  expect(() => prepare(many('t', 40), many('r', 20))).toThrow(/too many groups/)
+})

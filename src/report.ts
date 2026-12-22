@@ -1,4 +1,4 @@
-import { percent } from './advice.ts'
+import { percent, points } from './advice.ts'
 import { count } from './files.ts'
 import type { Report, Score, State } from './types.ts'
 
@@ -36,14 +36,14 @@ const key = (guess: number) => p(`The short upright line marks guessing: ${perce
 
 const VERDICT: Record<State, string> = { flag: 'Warning', 'no-flag': 'No warning', 'cant-tell': "Can't tell" }
 const section = (title: string, state: State | null, ...children: Child[]) => h('section', {},
-  h('header', {}, h('h3', {}, title), state && h('span', { class: `verdict ${state}` }, VERDICT[state])), ...children)
-const TOO_FEW = "Can't tell: too few photos with a clear background."
+  h('header', {}, h('h2', {}, title), state && h('span', { class: `verdict ${state}` }, VERDICT[state])), ...children)
+const tooFew = (used: number) => `Can't tell: too few photos with a clear background. This needs at least 50 across two or more groups, and we could use ${used}.`
 
 export type About = { title: string; intro?: string; credit?: string }
 
 export function drawReport(r: Report, el: HTMLElement, about: About): void {
   const { background: b, swap: w } = r, first = r.curve[0], last = r.curve.at(-1)
-  const heading = h('h2', { tabindex: '-1' }, about.title)
+  const heading = h('h1', { tabindex: '-1' }, about.title)
   el.replaceChildren(...[
     heading,
     about.intro ? p(about.intro, 'lead') : null,
@@ -52,13 +52,14 @@ export function drawReport(r: Report, el: HTMLElement, about: About): void {
       r.real ? sheet(r.real, 'field', 'on real-world photos')
         : h('div', { class: 'missing' }, h('strong', {}, 'No real-world score yet'), p('Add a folder of real-world photos to see how the score holds up outside.'))),
     p(`This is a test AI we trained on ${about.credit ? 'these' : 'your'} photos, not ${about.credit ? 'an AI anyone uses' : 'the AI you already have'}. It sorts photos into ${count(r.groups.length, 'group')}, so guessing would get ${whole(r.own.guess)} in 100.`, 'plain'),
-    h('div', { class: 'next' }, h('h3', {}, 'What to do next'), h('ul', {}, ...r.advice.map(a => h('li', {}, a)))),
+    h('div', { class: 'next' }, h('h2', {}, 'What to do next'), h('ul', {}, ...r.advice.map(a => h('li', {}, a)))),
 
     section('Does the background give away the answer?', b.state,
       b.score ? h('div', {},
-        p(`We cut a square of background with no subject in it from ${count(b.used)}, and trained the test AI on those squares alone. ${b.state === 'flag'
-          ? 'It should do no better than guessing, but it does.' : 'It does about as well as guessing, which is what you want.'}`),
-        track('Background only', b.score, 'lab'), key(b.score.guess)) : p(TOO_FEW),
+        p(`We cut a square of background with no subject in it from ${count(b.used)}, and trained the test AI on those squares alone. It should do no better than guessing. ${{
+          flag: 'It does much better.', 'no-flag': 'It does about as well as guessing, which is what you want.',
+          'cant-tell': "The likely range is too wide to say whether it does. More photos would narrow it." }[b.state]}`),
+        track('Background only', b.score, 'lab'), key(b.score.guess)) : p(tooFew(b.used)),
       b.skipped > 0 && p(`${count(b.skipped)} had no clear background around a subject in the middle, so we left ${b.skipped === 1 ? 'it' : 'them'} out of this test and the next.`, 'plain')),
 
     section('Does the test AI use it?', w.state,
@@ -67,16 +68,17 @@ export function drawReport(r: Report, el: HTMLElement, about: About): void {
         w.example && h('div', { class: 'photos three' }, ...w.example.pictures.map((src, i) => h('figure', {},
           h('img', { src, alt: '' }), h('figcaption', {}, ['Original', 'Background from the same group', `Background from “${w.example!.from}”`][i])))),
         w.example && p(w.example.fooled ? `“${w.example.group}”. We picked a photo where the last background changed a right answer to a wrong one.`
-          : `“${w.example.group}”. The test AI gave the same answer on these.`, 'key'),
+          : `“${w.example.group}”. No background we tried turned a right answer into a wrong one in the photos we looked through.`, 'key'),
         track('Same group’s backgrounds', w.same!, 'lab'), track('Other groups’ backgrounds', w.other!, 'lab'),
-        p(w.state === 'flag'
-          ? `This test AI leaned on the background. Its score fell by ${points(w.drop.value)} when backgrounds came from other groups (likely between ${whole(w.drop.lo)} and ${whole(w.drop.hi)}). Yours may lean on it more.`
-          : `This test AI didn’t rely on it; yours still might. The score changed by ${points(w.drop.value)}, too little to call.`, 'result')) : p(TOO_FEW)),
+        p({ flag: `This test AI leaned on the background. Its score fell by ${points(w.drop.value)} when backgrounds came from other groups (likely between ${whole(w.drop.lo)} and ${whole(w.drop.hi)}). Yours may lean on it more.`,
+          'no-flag': `This test AI didn’t rely on it; yours still might. The score changed by ${points(w.drop.value)}.`,
+          'cant-tell': `We can’t rule it out. The score changed by ${points(w.drop.value)}, but the likely fall is anywhere from ${whole(w.drop.lo)} to ${whole(w.drop.hi)} points. More photos would narrow it.`,
+        }[w.state], 'result')) : p(tooFew(b.used))),
 
     r.curve.length > 1 ? section('Would more real photos help?', null,
       p(`We added a few real-world photos per group to the training photos and scored the test AI on different real-world photos.`),
       ...r.curve.map(c => track(c.added ? `${c.added} added per group` : 'None added', c.score, 'field')), key(first!.score.guess),
-      p(`With ${last!.added} added per group, the score went from ${percent(first!.score.value)} to ${percent(last!.score.value)}.`, 'result')) : null,
+      p(`With ${last!.added} added per group, the score went from ${percent(first!.score.value)} to ${percent(last!.score.value)}.${last!.gain && last!.gain.lo <= 0 ? ' That could be luck: there are too few photos to be sure.' : ''}`, 'result')) : null,
 
     r.weakest.length ? section('Where it does worst', null, p(`Groups with the lowest scores on ${r.real ? 'real-world photos' : 'your photos'}, and photos it got wrong.`),
       ...r.weakest.map(g => h('div', { class: 'weak' }, h('p', {}, h('strong', {}, g.group), ` ${percent(g.value)} right`),
@@ -87,4 +89,3 @@ export function drawReport(r: Report, el: HTMLElement, about: About): void {
   ].filter(c => c !== null))
   heading.focus({ preventScroll: true }); el.scrollIntoView()
 }
-const points = (n: number) => { const v = Math.abs(whole(n)); return v === 0 ? 'less than 1 point' : `${v} point${v === 1 ? '' : 's'}` }

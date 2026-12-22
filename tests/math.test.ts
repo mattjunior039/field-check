@@ -45,3 +45,10 @@ test('pairedDrop is positive when the second is right less often', () => {
   const d = pairedDrop(truth, truth.map(() => 1), truth.map((_, i) => i < 20 ? 0 : 1), 2, rng(0))
   expect(d.value).toBeCloseTo(0.2); expect(d.lo).toBeGreaterThan(0.1); expect(d.hi).toBeLessThan(0.3)
 })
+
+test('a perfect or a zero score from a few photos still has a range', () => {
+  const y = Array.from({ length: 20 }, (_, i) => i % 2)
+  const all = score(y, y, 2, rng(0)), none = score(y, y.map(v => 1 - v), 2, rng(0))
+  expect(all.hi).toBe(1); expect(all.lo).toBeCloseTo(0.839, 2)
+  expect(none.lo).toBe(0); expect(none.hi).toBeCloseTo(0.161, 2)
+})

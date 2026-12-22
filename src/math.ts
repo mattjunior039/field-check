@@ -154,7 +154,11 @@ function average(truth: number[], values: number[], k: number, rand: Rand): { va
 
 /** `right` says how often each photo was sorted correctly, from 0 to 1. */
 export function scoreOf(truth: number[], right: number[], k: number, rand: Rand): Score {
-  return { ...average(truth, right, k, rand), n: truth.length, guess: 1 / k }
+  const s = average(truth, right, k, rand), n = truth.length
+  // Resampling identical answers shows no spread, so a perfect or zero score takes Wilson's 95% range instead.
+  if (s.lo === s.hi && s.value === 1) s.lo = n / (n + 3.84)
+  if (s.lo === s.hi && s.value === 0) s.hi = 3.84 / (n + 3.84)
+  return { ...s, n, guess: 1 / k }
 }
 
 export function score(truth: number[], pred: number[], k: number, rand: Rand): Score {

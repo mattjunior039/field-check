@@ -86,7 +86,7 @@ test('an AI that looks at the subject is not flagged for a telling background it
   expect(rep.swap.drop!.value).toBeCloseTo(0)
 })
 test('mixed backgrounds are not flagged', async () => {
-  const rep = await look(scenes(30, any), MIDDLE)
+  const rep = await look(scenes(100, any), MIDDLE)
   expect(rep.background.state).toBe('no-flag'); expect(rep.swap.state).toBe('no-flag')
 })
 test('photos without a clear subject are skipped and counted', async () => {
@@ -121,3 +121,19 @@ test('shows one photo that the swap fooled', async () => {
 })
 test('shows an ordinary photo when the swap fooled none', async () =>
   expect((await look(scenes(30, g => g), MIDDLE)).swap.example).toMatchObject({ fooled: false }))
+
+test('when every photo is unreadable, the error names them and says what to do', async () => {
+  const photos = Array.from({ length: 60 }, (_, i) => broken(`p${i}.HEIC`, i % 2))
+  await expect(audit(photos, [], ['a', 'b'], fake(), () => {})).rejects.toThrow(/at least two groups.*Couldn't open 60 photos: p0.HEIC.*JPEG/)
+})
+test('a range too wide to rule a background out is "can\'t tell", not "no warning"', async () => {
+  // Two groups; the background matches the group in a little over half the photos.
+  const photos = Array.from({ length: 56 }, (_, i) => scene(`w${i}`, i % 2, light(i % 28 < 17 ? i % 2 : 1 - i % 2), dark(i % 2)))
+  const { background } = await audit(photos, [], ['g0', 'g1'], fake('webgpu', MIDDLE), () => {})
+  expect(background.score!.hi).toBeGreaterThan(0.6); expect(background.score!.lo).toBeLessThan(0.55)
+  expect(background.state).toBe('cant-tell')
+})
+test('the last step of adding real photos says how sure the rise is', async () => {
+  const rep = await run(make('t', 25, 2, g => g), make('r', 20, 2, g => g + 2), 2)
+  expect(rep.curve[0].gain).toBeUndefined(); expect(rep.curve.at(-1)!.gain!.lo).toBeGreaterThan(0)
+})

@@ -3,7 +3,7 @@ import { rng, shuffle } from './math.ts'
 export class FolderError extends Error {}
 export type Groups = Map<string, File[]>
 
-const IMAGE = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif|tiff?)$/i
+const IMAGE = /\.(jpe?g|jfif|png|webp|gif|bmp|avif|heic|heif|tiff?)$/i
 const key = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, ' ').trim()
 
 /** Turns a chosen folder into groups, one per subfolder. */
@@ -50,6 +50,8 @@ export function limitPerGroup(sets: Groups[], max: number): Groups[] {
 export const count = (n: number, what = 'photo') => `${n.toLocaleString('en')} ${what}${n === 1 ? '' : 's'}`
 export const list = (names: string[]) => names.slice(0, 5).join(', ') + (names.length > 5 ? ` and ${names.length - 5} more` : '')
 
+/** Fewest photos a group needs in each folder. */
+export const MIN_TRAIN = 20, MIN_REAL = 10
 const MAX_PHOTOS = 3000
 export type Prepared = { groups: { name: string; train: File[]; real: File[] }[]; notes: string[] }
 
@@ -66,6 +68,8 @@ export function prepare(train: File[], real: File[]): Prepared {
   }
   const all: Groups[] = [new Map(pairs.map(([t]) => [t, a.groups.get(t)!])), new Map(b ? pairs.map(([t, r]) => [t, b.groups.get(r)!]) : [])]
   const cut = limitPerGroup(all, MAX_PHOTOS), size = (s: Groups[]) => s.reduce((n, m) => n + [...m.values()].flat().length, 0)
+  const enough = ([t, r]: Groups[]) => pairs.filter(([g]) => t.get(g)!.length >= MIN_TRAIN && (!b || r.get(g)!.length >= MIN_REAL)).length
+  if (enough(all) >= 2 && enough(cut) < 2) throw new FolderError(`There are too many groups. The limit is ${MAX_PHOTOS.toLocaleString('en')} photos, which leaves too few for each. Choose a folder with fewer groups.`)
   if (size(cut) < size(all)) notes.push(`Used ${count(size(cut))} of ${size(all).toLocaleString('en')}, because the limit is ${MAX_PHOTOS.toLocaleString('en')}.`)
   return { groups: pairs.map(([name]) => ({ name, train: cut[0].get(name)!, real: cut[1].get(name) ?? [] })), notes }
 }

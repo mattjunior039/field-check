@@ -12,13 +12,16 @@ export type Photo = { name: string; group: number; pixels(): Promise<Pixels>; pi
 export type Score = { value: number; lo: number; hi: number; n: number; guess: number }
 /** One photo from the swap test: as it was, on its own group's background, on another group's. `fooled`: right, then wrong. */
 export type SwapExample = { group: string; from: string; pictures: string[]; fooled: boolean }
+/** A change in score with its 95% range, comparing the same photos before and after. */
+export type Change = { value: number; lo: number; hi: number }
+/** `no-flag` means the whole range is below the cut-off. `cant-tell` means too few photos, or a range too wide to say. */
 export type State = 'flag' | 'no-flag' | 'cant-tell'
 export type Report = {
   groups: string[]; trainCount: number; realCount: number
   own: Score; real: Score | null
   background: { state: State; score: Score | null; used: number; skipped: number }
-  swap: { state: State; same: Score | null; other: Score | null; drop: { value: number; lo: number; hi: number } | null; example?: SwapExample }
-  curve: { added: number; score: Score }[]
+  swap: { state: State; same: Score | null; other: Score | null; drop: Change | null; example?: SwapExample }
+  curve: { added: number; score: Score; gain?: Change }[]
   weakest: { group: string; value: number; examples: string[] }[]
   advice: string[]; notes: string[]; device: string; seconds: number
 }

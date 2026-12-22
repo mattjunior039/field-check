@@ -18,7 +18,7 @@ try {
   page.on('console', m => m.type() === 'error' && console.error('page:', m.text()))
   page.on('pageerror', e => console.error('page error:', e.message))
   await page.goto(`${server.resolvedUrls!.local[0]}${mode === 'bench' ? 'bench.html' : ''}?debug=1&${query}`)
-  const wait = (test: () => unknown) => page.waitForFunction(test, null, { timeout: 280_000 })
+  const wait = (test: () => unknown) => page.waitForFunction(test, null, { timeout: query.includes('wasm') ? 3_600_000 : 280_000 })
   if (mode === 'bench') {
     await page.setInputFiles('#photos', folder)
     await wait(() => (window as any).result)

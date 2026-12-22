@@ -40,7 +40,7 @@ $<HTMLFormElement>('form').onsubmit = e => {
     if (!(e instanceof FolderError)) throw e
     return fail(e.message)
   }
-  $('working').hidden = false
+  $('working').hidden = false; $('slow').textContent = ''
   worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   worker.onerror = () => fail('Something went wrong while starting. Reload the page and try again.')
   worker.onmessage = ({ data }) => {
@@ -48,6 +48,7 @@ $<HTMLFormElement>('form').onsubmit = e => {
       $<HTMLProgressElement>('bar').value = data.fraction
       if ($('doing').textContent !== data.doing) $('doing').textContent = data.doing
     }
+    if (data.slow) $('slow').textContent = 'This browser can’t use your graphics card, so this will be much slower. A few hundred photos can take half an hour or more. Keep this tab open.'
     if (data.details) debug.details = data.details
     if (data.error) fail(data.error)
     if (data.report) {

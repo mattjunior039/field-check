@@ -23,5 +23,5 @@
   <g stroke="#1d2b22" stroke-width="2" fill="none" marker-end="url(#a)">
     <path d="M210 130h30v50h28"/><path d="M210 270h30v-50h28"/><path d="M460 200h58"/><path d="M770 200h38"/><path d="M365 400v-148"/>
   </g>
-  <text x="365" y="425" text-anchor="middle">Downloaded once from Hugging Face. No photos are ever sent anywhere.</text>
+  <text x="365" y="425" text-anchor="middle">Model and its software downloaded once. No photos are ever sent anywhere.</text>
 </svg>

@@ -1,12 +1,14 @@
 import { advice } from './advice.ts'
-import { count, FolderError, list } from './files.ts'
+import { count, FolderError, list, MIN_REAL, MIN_TRAIN } from './files.ts'
 import { folds, pairedDrop, predict, rng, score, scoreOf, shuffle, train as fit, type Model, type Rand } from './math.ts'
 import { cutSquare, enlarge, findSubject, swapBackground, type Found } from './subject.ts'
-import type { Embedder, Photo, Pixels, Report } from './types.ts'
+import type { Embedder, Photo, Pixels, Report, State } from './types.ts'
 
-const MIN_TRAIN = 20, MIN_REAL = 10, FOLDS = 5, REPEATS = 5, STEPS = [2, 5, 10, 20], BATCH = 32
+const FOLDS = 5, REPEATS = 5, STEPS = [2, 5, 10, 20], BATCH = 32
 // Background tests: most photos used, fewest photos in all and per group, and the cut-offs for raising a flag.
-const MAX_CLEAR = 480, MIN_CLEAR = 50, MIN_CLEAR_GROUP = 8, BACKGROUND_MARGIN = 0.05, MIN_DROP = 0.02, SWAPS = 5
+const MAX_CLEAR = 480, MIN_CLEAR = 50, MIN_CLEAR_GROUP = 8, BACKGROUND_MARGIN = 0.05, BACKGROUND_CLEAR = 0.1, MIN_DROP = 0.02, SWAPS = 5
+/** Flagged, cleared only if the whole range is under the cut-off, and otherwise we can't tell. */
+const verdict = (flag: boolean, hi: number, cutoff: number): State => flag ? 'flag' : hi < cutoff ? 'no-flag' : 'cant-tell'
 type Read = { photo: Photo; group: number; whole: Float32Array; found: Found | null }
 type Progress = (fraction: number, doing: string) => void
 
@@ -14,7 +16,7 @@ type Progress = (fraction: number, doing: string) => void
 export async function audit(train: Photo[], real: Photo[], names: string[], ai: Embedder, onProgress: Progress,
   onDetails: (d: { name: string; fold: number; square?: [number, number] }[]) => void = () => {}): Promise<Report> {
   const began = performance.now(), rand = rng(0), notes: string[] = []
-  if (ai.device === 'wasm') notes.push("This browser can't use your graphics card, so this will be slower.")
+  if (ai.device === 'wasm') notes.push("This browser can't use your graphics card, so this took longer than usual.")
 
   // 1. Read every photo once, skipping broken and repeated ones.
   const seen = new Set<string>(), broken: string[] = [], total = train.length + real.length
@@ -48,7 +50,7 @@ export async function audit(train: Photo[], real: Photo[], names: string[], ai: 
   const keep = names.map((_, g) => g).filter(g => has(lab, g) >= MIN_TRAIN && (!real.length || has(field, g) >= MIN_REAL))
   const dropped = names.filter((_, g) => !keep.includes(g))
   const need = `${MIN_TRAIN} training photos${real.length ? ` and ${MIN_REAL} real-world photos` : ''}`
-  if (keep.length < 2) throw new FolderError(`We need at least two groups with ${need} each.`)
+  if (keep.length < 2) throw new FolderError(`We need at least two groups with ${need} each.${notes.map(n => ` ${n}`).join('')}`)
   if (dropped.length) notes.push(`Left out ${count(dropped.length, 'group')} without ${need}: ${list(dropped)}.`)
   const only = (set: Read[]) => set.filter(p => keep.includes(p.group)).map(p => ({ ...p, group: keep.indexOf(p.group) }))
   lab = only(lab); field = only(field)
@@ -147,9 +149,9 @@ async function testBackgrounds(lab: Read[], part: number[], models: Model[], gro
   const { photo, group } = lab[used[show!.i]]
   const pictures = await Promise.all([undefined, ...show!.made].map(p => photo.picture(p)))
   return {
-    background: { state: alone.lo > alone.guess + BACKGROUND_MARGIN ? 'flag' : 'no-flag', score: alone, used: used.length, skipped },
+    background: { state: verdict(alone.lo > alone.guess + BACKGROUND_MARGIN, alone.hi, alone.guess + BACKGROUND_CLEAR), score: alone, used: used.length, skipped },
     swap: {
-      state: drop.value >= MIN_DROP && drop.lo > 0 ? 'flag' : 'no-flag',
+      state: verdict(drop.value >= MIN_DROP && drop.lo > 0, drop.hi, MIN_DROP),
       same: scoreOf(truth, same, k, rand), other: scoreOf(truth, other, k, rand), drop,
       example: { group: groups[group], from: groups[lab[used[show!.donor]].group], pictures, fooled: show!.fooled },
     },
@@ -170,10 +172,12 @@ function addReal(lab: Read[], field: Read[], before: number[], k: number, rand: 
       onProgress((r * steps.length + s + 1) / (REPEATS * steps.length))
     })
   }
-  return steps.map((added, s) => {
-    const used = field.flatMap((_, i) => right[s][i].times ? [i] : [])
-    return { added, score: scoreOf(used.map(i => field[i].group), used.map(i => right[s][i].sum / right[s][i].times), k, rand) }
-  })
+  // Every step is scored on the same photos.
+  const used = field.flatMap((_, i) => right[0][i].times ? [i] : []), truth = used.map(i => field[i].group)
+  const rates = right.map(r => used.map(i => r[i].sum / r[i].times))
+  return steps.map((added, s) => ({
+    added, score: scoreOf(truth, rates[s], k, rand), ...added ? { gain: pairedDrop(truth, rates[s], rates[0], k, rand) } : {},
+  }))
 }
 
 async function weakest(photos: Read[], answers: number[], groups: string[]): Promise<Report['weakest']> {

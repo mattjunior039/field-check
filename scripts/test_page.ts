@@ -27,13 +27,18 @@ const says = (page: Page, text: RegExp) => page.locator('#report', { hasText: te
 for (const [button, title] of [['Try the crop example', 'Crop example'], ['See a cheating AI', 'A cheating AI']])
   await check(`"${button}" draws a report within 3 seconds with the model blocked`, async page => {
     await page.click(`text=${button}`)
-    await page.locator('#report h2', { hasText: title }).waitFor({ timeout: 3000 })
+    await page.locator('#report h1', { hasText: title }).waitFor({ timeout: 3000 })
     await says(page, /What to do next/); await says(page, /PlantVillage .* PlantDoc/)
     assert.equal(await page.locator('#report .squares').count(), 2)
     assert.equal(await page.locator('#report .photos.three img').count(), 3)
     assert.ok(!/null|undefined|NaN/.test(await page.innerText('#report')))
   })
 await check('the cheating example says we planted it', async page => { await page.click('text=See a cheating AI'); await says(page, /We planted this one/) })
+await check('both examples stay one click away from each other', async page => {
+  await page.click('text=Try the crop example'); await says(page, /What to do next/)
+  await page.click('text=See a cheating AI'); await says(page, /We planted this one/)
+  assert.equal(await page.locator('h1:visible').count(), 1)
+})
 await check('works from the keyboard, and the report takes focus', async page => {
   await page.focus('#crops'); await page.keyboard.press('Enter')
   await page.waitForFunction(() => document.activeElement?.textContent === 'Crop example', null, { timeout: 3000 })

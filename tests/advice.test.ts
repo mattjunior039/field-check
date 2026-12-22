@@ -20,11 +20,29 @@ test('a telling background leads to retaking photos, even if this test AI ignore
   expect(advice({ ...fine, background: { ...fine.background, state: 'flag', score: s(0.303) } })).toEqual(
     ['Retake photos so every group shares the same backgrounds. Right now the background alone gives the right answer 30% of the time.']))
 test('real photos that help lead to collecting more', () =>
-  expect(advice({ ...fine, curve: [{ added: 0, score: s(0.41) }, { added: 2, score: s(0.5) }, { added: 10, score: s(0.62) }] })).toEqual(
+  expect(advice({ ...fine, curve: [{ added: 0, score: s(0.41) }, { added: 2, score: s(0.5) }, { added: 10, score: s(0.62), gain: { value: 0.21, lo: 0.15, hi: 0.27 } }] })).toEqual(
     ['Collect more real-world photos. Adding 10 per group raised the score from 41% to 62%.']))
 test('no warning is never an all-clear', () =>
   expect(advice(fine)).toEqual(["No warning signs in these photos. That isn't an all-clear: test your own AI on new photos before people rely on it."]))
 test('at most three, most important first', () => {
-  const all = advice({ ...fine, own: s(0.95), real: s(0.4), background: { ...fine.background, state: 'flag', score: s(0.3) }, curve: [{ added: 0, score: s(0.4) }, { added: 5, score: s(0.6) }] })
+  const all = advice({ ...fine, own: s(0.95), real: s(0.4), background: { ...fine.background, state: 'flag', score: s(0.3) }, curve: [{ added: 0, score: s(0.4) }, { added: 5, score: s(0.6), gain: { value: 0.2, lo: 0.1, hi: 0.3 } }] })
   expect(all.map(a => a.split(' ')[0])).toEqual(["Don't", 'Retake', 'Collect'])
 })
+
+const swap = (state: 'flag' | 'cant-tell') => ({ ...fine.swap, state, drop: { value: 0.3, lo: 0.2, hi: 0.4 } })
+test('a swap warning is never followed by "no warning signs"', () =>
+  expect(advice({ ...fine, swap: swap('flag') })).toEqual(
+    ["Use more varied backgrounds. The test AI's score fell 30 points when we swapped them."]))
+test('when a background test could not tell, it says so instead of "no warning signs"', () => {
+  const expected = ["We found no warning signs, but there were too few photos to test the backgrounds properly. Add more, then check again."]
+  expect(advice({ ...fine, swap: swap('cant-tell') })).toEqual(expected)
+  expect(advice({ ...fine, background: { ...fine.background, state: 'cant-tell', score: null } })).toEqual(expected)
+})
+test('a score no better than guessing is the first thing said', () =>
+  expect(advice({ ...fine, own: s(0.5, 0.1, 0.5), real: s(0.5, 0.1, 0.5), curve: [] })).toEqual(
+    ["The test AI may only be guessing: it got 50% on your own photos, and guessing gets 50%. Check that each photo is in the right group."]))
+test('a big fall that could be luck asks for more real-world photos', () =>
+  expect(advice({ ...fine, own: s(0.85, 0.1), real: s(0.6, 0.2) })).toEqual(
+    ["Add more real-world photos. The test AI got 60% on them against 85% on your own, but there are too few to be sure."]))
+test('a rise that could be luck does not lead to collecting more', () =>
+  expect(advice({ ...fine, curve: [{ added: 0, score: s(0.5) }, { added: 5, score: s(0.6), gain: { value: 0.1, lo: -0.05, hi: 0.25 } }] }).join()).not.toContain('Collect'))
