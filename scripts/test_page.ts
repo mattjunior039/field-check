@@ -64,5 +64,13 @@ await check('model cannot be downloaded: says so in plain words', async page => 
   assert.match((await error(page))!, /internet connection/)
   assert.ok(await page.isHidden('#working'))
 })
+await check('leaving during a run asks first', async page => {
+  await page.route('https://huggingface.co/**', () => {})   // never answers, so the run stays at its first step
+  await page.setInputFiles('#train', folder('busy', ['rust/a.jpg', 'healthy/b.jpg'])); await page.click('text=Check my photos')
+  await page.waitForSelector('#working:visible')
+  const asked = page.waitForEvent('dialog', { timeout: 5000 }); page.click('text=Field Check').catch(() => {})   // the click waits for the dialog
+  const dialog = await asked; assert.equal(dialog.type(), 'beforeunload'); await dialog.dismiss()
+  assert.ok(await page.isVisible('#working'))
+})
 await browser.close(); await server.close()
 process.exit(failed ? 1 : 0)

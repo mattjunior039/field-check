@@ -8,7 +8,7 @@ import { existsSync, writeFileSync } from 'node:fs'
 const [mode, folder, out, query = ''] = process.argv.slice(2)
 // Reports run on the built page (npm run build), which is what people get. The speed test is only in the dev server.
 const server = mode === 'bench' ? await (await createServer({ logLevel: 'warn', server: { port: 0 } })).listen() : await preview({ logLevel: 'warn', preview: { port: 0 } })
-const browser = await chromium.launch({ channel: 'chrome', headless: false })
+const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const context = await browser.newContext(), page = await context.newPage(), leaks: string[] = [], hosts = new Set<string>()
   context.on('request', r => {

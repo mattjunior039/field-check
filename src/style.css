@@ -51,7 +51,7 @@ button:hover { background: var(--lab); border-color: var(--lab); color: #fff; }
 .verdict.cant-tell { border-style: dashed; }
 .result { margin-top: 1rem; font-weight: 600; }
 
-.track { display: grid; grid-template-columns: 15rem 1fr 9.5rem; gap: 1rem; align-items: center; margin-top: 0.9rem; }
+.track { display: grid; grid-template-columns: 15rem 1fr 11rem; gap: 1rem; align-items: center; margin-top: 0.9rem; }
 .track + .key { margin-top: 0.8rem; }
 .line { position: relative; height: 1.5rem; }
 .line::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 2px solid var(--backdrop); }
@@ -59,7 +59,7 @@ button:hover { background: var(--lab); border-color: var(--lab); color: #fff; }
 .range { top: 0.4rem; bottom: 0.4rem; border-radius: 0.35rem; background: var(--tone); opacity: 0.28; }
 .dot { top: 50%; width: 0.95rem; height: 0.95rem; margin: -0.475rem; border-radius: 50%; background: var(--tone); }
 .guess { top: 0.1rem; bottom: 0.1rem; border-left: 2px solid var(--ink); }
-.value { display: flex; align-items: baseline; gap: 0.6rem; font-variant-numeric: tabular-nums; }
+.value { white-space: nowrap; display: flex; align-items: baseline; gap: 0.6rem; font-variant-numeric: tabular-nums; }
 .value strong { font-size: 1.25rem; }
 
 .photos { display: flex; flex-wrap: wrap; gap: 0.8rem; }

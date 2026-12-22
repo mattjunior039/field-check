@@ -60,6 +60,8 @@ $<HTMLFormElement>('form').onsubmit = e => {
   worker.postMessage({ ...photos, device: query.get('device') ?? undefined })
 }
 
+onbeforeunload = e => { if (!$('working').hidden) e.preventDefault() }   // a run would be lost
+
 function fail(message: string) {
   $('working').hidden = true; $('error').textContent = message; debug.failed = message
 }
