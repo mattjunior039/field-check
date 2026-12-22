@@ -2,6 +2,10 @@
 
 **See how an AI trained on your photos would do in the real world, before people rely on it.**
 
+**[Open Field Check](https://mattjunior039.github.io/field-check/)** and press "Try the crop example". It needs no photos, account or install.
+
+![The opening page: 95 in 100 right on lab photos, 41 in 100 right on real-world photos](docs/home.png)
+
 An AI that sorts photos can score very well on its maker's photos and badly on everyone else's. In our crop example, a test AI gets
 95 in 100 lab photos right and 41 in 100 real-world photos right. The people who build these AIs often never see the second number.
 
@@ -15,9 +19,13 @@ quick test AI on your computer and answers four questions:
 
 Then it says what to do next. Your photos never leave your computer. The first run downloads about 50 MB: the vision model from Hugging Face and the software that runs it from jsDelivr.
 
+Here is the background part of the report for an AI we made cheat on purpose:
+
+![Two warnings: the background alone gives the right answer 99% of the time, and the score falls when backgrounds are swapped](docs/swap.png)
+
 ![How it works](docs/diagram.svg)
 
-## Try it
+## Run it yourself
 
 You need Node 22.12 or newer.
 
@@ -79,3 +87,5 @@ the idea was worth building. AI coding tools were used to write the code and doc
 
 Photos: PlantVillage (Hughes and Salathé, 2015, CC BY-SA 3.0) and PlantDoc (Singh et al., 2020, CC BY 4.0). The saved examples include small
 copies, some with their backgrounds changed. The PlantVillage copies, including the changed ones, stay under CC BY-SA 3.0. Font: Atkinson Hyperlegible Next (SIL Open Font License).
+
+The code is under the [MIT License](LICENSE). The photos keep their own licences, listed above.
