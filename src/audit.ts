@@ -6,7 +6,7 @@ import type { Embedder, Photo, Pixels, Report } from './types.ts'
 
 const MIN_TRAIN = 20, MIN_REAL = 10, FOLDS = 5, REPEATS = 5, STEPS = [2, 5, 10, 20], BATCH = 32
 // Background tests: most photos used, fewest photos in all and per group, and the cut-offs for raising a flag.
-const MAX_CLEAR = 480, MIN_CLEAR = 50, MIN_CLEAR_GROUP = 8, BACKGROUND_MARGIN = 0.05, MIN_DROP = 0.03, SWAPS = 5
+const MAX_CLEAR = 480, MIN_CLEAR = 50, MIN_CLEAR_GROUP = 8, BACKGROUND_MARGIN = 0.05, MIN_DROP = 0.02, SWAPS = 5
 type Read = { photo: Photo; group: number; whole: Float32Array; found: Found | null }
 type Progress = (fraction: number, doing: string) => void
 

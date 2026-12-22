@@ -1,5 +1,5 @@
-// Runs the five checks on the real page and writes CHECKS.md. Needs DINOv2's weights, and three sets built with
-// scripts/make_sets.py: sets/ (seed 0), sets/s1 (seed 1) and sets/s2 (seed 2).
+// Runs the five checks on the real page and writes CHECKS.md. Needs DINOv2's weights, and six sets built with
+// scripts/make_sets.py: sets/ (seed 0), and sets/s1 to sets/s5 (seeds 1 to 5).
 import { execFile } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -12,9 +12,10 @@ const read = async (set: string): Promise<Report> => {
   console.log((await run('node', ['scripts/run_page.ts', 'report', `sets/${set}`, out(set)])).stdout)
   return JSON.parse(readFileSync(out(set), 'utf8')).report
 }
-const all: Record<string, Report> = {}, waiting = ['', 's1/', 's2/'].flatMap(s => ['crops', 'cheat', 'clean'].map(n => s + n)).concat('shuffled')
+const SETS = ['', 's1/', 's2/', 's3/', 's4/', 's5/']
+const all: Record<string, Report> = {}, waiting = SETS.flatMap(s => ['crops', 'cheat', 'clean'].map(n => s + n)).concat('shuffled')
 await Promise.all([1, 2, 3].map(async () => { for (let s; s = waiting.shift();) all[s] = await read(s) }))
-const three = (name: string) => ['', 's1/', 's2/'].map(s => all[s + name]), [cheats, cleans, cropses] = ['cheat', 'clean', 'crops'].map(three)
+const each = (name: string) => SETS.map(s => all[s + name]), [cheats, cleans, cropses] = ['cheat', 'clean', 'crops'].map(each)
 const { crops, shuffled } = all
 const python = JSON.parse((await run('.venv/bin/python', ['scripts/reference.py', 'sets/crops', 'out/crops.json', weights])).stdout)
 
@@ -38,7 +39,7 @@ const rows: [string, boolean, string][] = [
 writeFileSync('CHECKS.md', `# Checks
 
 Run with \`npm run checks\` on the real page in Chrome. Photos: PlantVillage and PlantDoc, built by \`scripts/make_sets.py\`.
-Checks 1 and 2 use three separately drawn sets, one line each.
+Checks 1 and 2 use six separately drawn sets, one line each.
 
 | Check | Result | What we got |
 |---|---|---|
@@ -50,27 +51,33 @@ ${rows.map(([what, ok, got]) => `| ${what} | ${ok ? 'Pass' : '**Fail**'} | ${got
 |---|---|---|---|
 ${cropses.map((r, i) => `| ${i + 1} | ${pc(r.own.value)} | ${pc(r.real!.value)} | ${says(r)} |`).join('\n')}
 
-The background gives away a lot in all three. The drop after swapping sits close to the 3-point cut-off, so whether it is
-flagged depends on which photos were drawn. Read it as a small effect.
+The background gives away a lot, but this test AI barely used it. Another AI trained on the same photos might.
+In a separate test on Dec 21, a standard image model lost 9 points when backgrounds were swapped (see \`first-test/\`).
 
 ## Cut-offs
 
-Set on Dec 21 from tests in Python, before the page existed, and not changed since:
+Set on Dec 21 from tests in Python, before the page existed. Only the last one has changed:
 
 - Subject finding: subject and background must be at least 0.6 apart.
 - Background test: flag when the bottom of the score's range is above guessing + 5 points.
-- Swap test: flag when the drop is 3 points or more and its range is above zero.
+- Swap test: flag when the drop is 2 points or more and its range is above zero. This was 3 at first; see below.
 
 ## What changed after seeing results
 
 **Leaves that fill the frame.** Looking at a finished report showed a corn leaf mistaken for background. Measured against
 PlantVillage's outlines, 57 to 67 photos in each set of about 870 gave a "background" square that was mostly leaf. The subject must
-now fill at least half of the photo's middle, which lifted check 4 from about 92% to about 97%. Every other cut-off stayed the same.
+now fill at least half of the photo's middle, which lifted check 4 from about 92% to about 97%. 
 
 **One background was too few.** The swap test first tried each photo on one random background of each kind. Check 1 then failed: a
 2.3-point drop, not flagged. Repeating the random draw on the same photos in Python gave drops from 3.3 to 5.8 points, so one draw
 was too noisy. Each photo is now tried on five backgrounds of each kind. Sets 2 and 3 were built after
-that change.
+that change, and set 4 after both changes.
+
+**The swap cut-off went from 3 points to 2.** With the two fixes above in place, the planted cheat in set 2 dropped by 2.9 points
+and wasn't flagged. By then the test was much steadier: in nine runs with no planted cheat (four clean, four ordinary, one
+shuffled) the drop was never above 0.8 points, and in four cheats it was never below 2.9. So the line moved to 2. Because that
+was chosen after seeing sets 1 to 4, sets 5 and 6 were built afterwards to test it, with the rule that one wrong verdict on
+either would remove the swap test.
 `)
 console.log(readFileSync('CHECKS.md', 'utf8'))
 if (rows.some(([, ok], i) => !ok && i !== 3)) process.exit(1)

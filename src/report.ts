@@ -70,7 +70,7 @@ export function drawReport(r: Report, el: HTMLElement, about: About): void {
           : `“${w.example.group}”. The test AI gave the same answer on these.`, 'key'),
         track('Same group’s backgrounds', w.same!, 'lab'), track('Other groups’ backgrounds', w.other!, 'lab'),
         p(w.state === 'flag'
-          ? `This test AI leaned on the background. Its score fell by ${points(w.drop.value)} when backgrounds came from other groups (likely between ${whole(w.drop.lo)} and ${whole(w.drop.hi)}).`
+          ? `This test AI leaned on the background. Its score fell by ${points(w.drop.value)} when backgrounds came from other groups (likely between ${whole(w.drop.lo)} and ${whole(w.drop.hi)}). Yours may lean on it more.`
           : `This test AI didn’t rely on it; yours still might. The score changed by ${points(w.drop.value)}, too little to call.`, 'result')) : p(TOO_FEW)),
 
     r.curve.length > 1 ? section('Would more real photos help?', null,
