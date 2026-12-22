@@ -7,7 +7,7 @@ import type { Photo, YourAI } from './types.ts'
 export type Job = Prepared & { device?: 'webgpu' | 'wasm'; yours?: Source }
 /** One photo your AI has just judged, for the live view. */
 export type Live = { picture: string; right: boolean; said: string; group: string; kind: 'train' | 'real' }
-const LIVE = 200, BATCH = 16   // most photos shown per folder
+const LIVE = 240, BATCH = 16   // most photos shown per folder
 
 const photos = (groups: Prepared['groups'], kind: 'train' | 'real'): Photo[] => groups.flatMap((g, group) =>
   g[kind].map(f => ({ name: `${g.name}/${f.name}`, group, pixels: crop => toPixels(f, crop), picture: p => toPicture(p ?? f) })))

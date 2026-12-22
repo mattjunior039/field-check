@@ -49,7 +49,7 @@ for (const [id, title] of [['saved', 'Our sample AI, tested'], ['cheat', 'An AI 
   })
 await check('the live run judges every sample photo, even before the vision model arrives', async page => {
   await page.route('https://huggingface.co/**', () => {})   // never answers
-  await page.click('#live'); await page.waitForFunction(() => document.querySelectorAll('#train-wall span').length >= 120, null, { timeout: 60_000 })
+  await page.click('#live'); await page.waitForFunction(() => document.querySelectorAll('#train-wall span').length === 240, null, { timeout: 60_000 })
   assert.equal(await page.locator('#real-wall span').count(), 120)
   assert.match(await page.innerText('#real-count'), /^2\d of 120 right$/)
 })

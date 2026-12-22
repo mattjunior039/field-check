@@ -2,15 +2,17 @@
 // scripts/make_sets.py: sets/ (seed 0), and sets/s1 to sets/s5 (seeds 1 to 5).
 // Also needs nine AIs from scripts/train_ai.ts, one per kind of set for the first three: sets/ai/1_crops, 1_cheat and so on.
 import { execFile } from 'node:child_process'
-import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { promisify } from 'node:util'
 import type { Report } from '../src/types.ts'
 
-const run = promisify(execFile), weights = process.argv[2] ?? `${homedir()}/.cache/torch/hub/checkpoints/dinov2_vits14_pretrain.pth`
+const run = promisify(execFile), weights = process.argv.slice(2).find(a => !a.startsWith('--')) ?? `${homedir()}/.cache/torch/hub/checkpoints/dinov2_vits14_pretrain.pth`
+// --reuse: only rewrite CHECKS.md, from the last runs' results in out/.
+const reuse = process.argv.includes('--reuse'), page = async (...args: string[]) => { if (!reuse || !existsSync(args[2])) console.log((await run('node', ['scripts/run_page.ts', ...args])).stdout) }
 const out = (set: string) => `out/${set.replaceAll('/', '_')}.json`
 const read = async (set: string): Promise<Report> => {
-  console.log((await run('node', ['scripts/run_page.ts', 'report', `sets/${set}`, out(set)])).stdout)
+  await page('report', `sets/${set}`, out(set))
   return JSON.parse(readFileSync(out(set), 'utf8')).report
 }
 const SETS = ['', 's1/', 's2/', 's3/', 's4/', 's5/'], KINDS = ['crops', 'cheat', 'clean']
@@ -25,10 +27,10 @@ SETS.forEach((s, n) => KINDS.forEach(kind => readdirSync(`sets/${s}${kind}/train
 const all: Record<string, Report> = {}, waiting = [...SETS, ...SMALL].flatMap(s => KINDS.map(n => s + n)).concat('shuffled')
 await Promise.all([1, 2, 3].map(async () => { for (let s; s = waiting.shift();) all[s] = await read(s) }))
 // The same tests on AIs like the ones students make: one Teachable Machine AI per set, tested on its own photos.
-type Trained = { trained: number; held: [number, number]; real: [number, number] }
+type Trained = { trained: number; held: [number, number] }
 const ais = KINDS.flatMap(kind => [1, 2, 3].map(n => ({ kind, n, set: SETS[n - 1] + kind, ai: `sets/ai/${n}_${kind}`, report: null as any as Report }))), left = [...ais]
 await Promise.all([1, 2, 3].map(async () => { for (let a; a = left.shift();) {
-  console.log((await run('node', ['scripts/run_page.ts', 'report', `sets/${a.set}`, `out/ai_${a.n}_${a.kind}.json`, '', a.ai])).stdout)
+  await page('report', `sets/${a.set}`, `out/ai_${a.n}_${a.kind}.json`, '', a.ai)
   a.report = JSON.parse(readFileSync(`out/ai_${a.n}_${a.kind}.json`, 'utf8')).report
 } }))
 const flips = (await run('node', ['scripts/count_flips.ts'])).stdout && JSON.parse(readFileSync('out/flips.json', 'utf8'))
@@ -70,12 +72,13 @@ ${rows.map(([what, ok, got]) => `| ${what} | ${ok ? 'Pass' : '**Fail**'} | ${got
 ## Teachable Machine AIs
 
 Students often make photo AIs with Google's Teachable Machine. We trained nine with its own library and default settings
-(\`scripts/train_ai.ts\`), holding back every seventh photo.
+(\`scripts/train_ai.ts\`), holding back every seventh photo. Real-world scores average the groups. The AIs that learned random backgrounds did no better outside, so
+backgrounds are only part of the problem.
 
 | Learned from | Lab photos it never saw | Real-world photos | Drop when only the background changes |
 |---|---|---|---|
 ${ais.map(a => { const t: Trained = JSON.parse(readFileSync(`${a.ai}/scores.json`, 'utf8')), w = a.report.swap, of = ([n, m]: [number, number]) => `${pc(n / m)} of ${m}`
-  return `| ${{ crops: 'Ordinary photos', cheat: 'Planted backgrounds', clean: 'Random backgrounds' }[a.kind]}, set ${a.n} | ${of(t.held)} | ${of(t.real)} | ${pc(w.drop?.value)} (${pc(w.drop?.lo)} to ${pc(w.drop?.hi)}), ${w.state} |` }).join('\n')}
+  return `| ${{ crops: 'Ordinary photos', cheat: 'Planted backgrounds', clean: 'Random backgrounds' }[a.kind]}, set ${a.n} | ${of(t.held)} | ${pc(a.report.real!.value)} of ${a.report.real!.n} | ${pc(w.drop?.value)} (${pc(w.drop?.lo)} to ${pc(w.drop?.hi)}), ${w.state} |` }).join('\n')}
 
 **The opening demo** uses the first of these. On the ${flips.leaves} cut-out leaves it never saw, it gets ${flips.right.original}% right as photographed and, on each
 background: ${Object.entries(flips.right).slice(1).map(([p, n]) => `${p} ${n}%`).join(', ')}. Of the ones it gets right at first, ${flips.wrongOnAtLeastOne}% go wrong on at least one of the six.
@@ -141,6 +144,17 @@ and is flagged under the new rule. A reviewer spotted it. It may be real, since 
 
 **"No warning" was too generous.** The same review found that any result short of a warning was called "no warning", even with too few
 photos to know. "Can't tell" now covers those.
+
+## Repeating these checks
+
+\`npm run checks\` takes about half an hour and also needs:
+
+- [PlantVillage](https://huggingface.co/datasets/mohanty/PlantVillage) and [PlantDoc](https://huggingface.co/datasets/agyaatcoder/PlantDoc), about 3 GB
+- a Python environment in \`.venv\` with torch, timm, scikit-learn, scipy, pillow, pyarrow and numpy
+- Meta's [DINOv2-small weights](https://dl.fbaipublicfiles.com/dinov2/dinov2_vits14/dinov2_vits14_pretrain.pth) in \`~/.cache/torch/hub/checkpoints/\`
+- six photo sets: \`scripts/make_sets.py <PlantVillage> <PlantDoc> sets 0\`, then the same into \`sets/s1\` to \`sets/s5\` with seeds 1 to 5
+- nine AIs: \`node scripts/train_ai.ts sets/crops sets/ai/1_crops\`, then the same for \`cheat\` and \`clean\`, and for \`sets/s1\` (as 2) and \`sets/s2\` (as 3)
+- the demo: \`scripts/make_demo.py sets/ai/1_crops\`
 `)
 console.log(readFileSync('CHECKS.md', 'utf8'))
 if (rows.some(([, ok], i) => !ok && i !== 3) || SMALL.filter(s => [all[s + 'clean'].background.state, all[s + 'clean'].swap.state].includes('flag')).length > 1) process.exit(1)
